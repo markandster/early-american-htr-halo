@@ -45,6 +45,7 @@ def main() -> int:
     ap.add_argument("--halo-dir", type=Path, default=Path("/tmp/halo"))
     ap.add_argument("--venv-dir", type=Path, default=Path("/tmp/plumb-venv"))
     ap.add_argument("--skip-generation", action="store_true")
+    ap.add_argument("--force-generation", action="store_true")
     ap.add_argument("--min-vram-gb", type=float, default=None)
     ap.add_argument("--max-new-tokens", type=int, default=192)
     args = ap.parse_args()
@@ -53,9 +54,9 @@ def main() -> int:
     drv = subprocess.check_output(["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"], text=True).splitlines()[0].strip()
     mib = float(subprocess.check_output(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"], text=True).splitlines()[0].strip())
     vram_gb = round(mib / 1024.0, 2)
-    skip_gen = args.skip_generation or (vram_gb < 20.0)
-    min_vram = args.min_vram_gb if args.min_vram_gb is not None else (12.0 if skip_gen else 20.0)
-    print(f"Detected GPU VRAM={vram_gb} GiB, driver={drv}, skip_generation={skip_gen}, min_vram={min_vram}", flush=True)
+    skip_gen = args.skip_generation or ((vram_gb < 20.0) and not args.force_generation)
+    min_vram = args.min_vram_gb if args.min_vram_gb is not None else (12.0 if vram_gb < 20.0 else 20.0)
+    print(f"Detected GPU VRAM={vram_gb} GiB, driver={drv}, skip_generation={skip_gen}, force_generation={args.force_generation}, min_vram={min_vram}", flush=True)
 
     if args.work_dir.exists():
         shutil.rmtree(args.work_dir)
@@ -99,7 +100,7 @@ def main() -> int:
             ("5_eval_base", f"{py} scripts/merge_and_eval_halo.py --model-dir {staged} --eval-jsonl {mdir}/val.jsonl --max-pages 2 --max-new-tokens {args.max_new_tokens} --dual-convention --out-json {args.work_dir}/base.json"),
             ("6_eval_swap", f"{py} scripts/merge_and_eval_halo.py --model-dir {staged} --eval-jsonl {mdir}/val.jsonl --max-pages 2 --max-new-tokens {args.max_new_tokens} --swap-images --repetition-penalty 1.1 --baseline-predictions {args.work_dir}/base.json --out-json {args.work_dir}/swap.json"),
             ("7_analyze", f"{py} scripts/analyze_eval_predictions.py --predictions {args.work_dir}/swap.json --baseline {args.work_dir}/base.json --manifest {mdir}/val.jsonl --out-json {args.work_dir}/ana.json"),
-            ("8_rollouts", f"{py} scripts/generate_halo_rollouts.py --model-dir {staged} --train-jsonl {mdir}/oof/oof_fold0_holdout.jsonl --max-prompts 1 --k 2 --min-reward-margin 0.0 --source-fold fold0 --out-pref-jsonl {args.work_dir}/pf0.jsonl --out-rollouts-jsonl {args.work_dir}/rr.jsonl"),
+            ("8_rollouts", f"{py} scripts/generate_halo_rollouts.py --model-dir {staged} --train-jsonl {mdir}/oof/oof_fold0_holdout.jsonl --max-prompts 1 --k 2 --max-new-tokens-cap {args.max_new_tokens} --min-reward-margin 0.0 --source-fold fold0 --out-pref-jsonl {args.work_dir}/pf0.jsonl --out-rollouts-jsonl {args.work_dir}/rr.jsonl"),
         ])
 
     res = {k: ("PASS" if _sh(c, cwd=repo, env=env, check=False) == 0 else "FAIL") for k, c in steps}
@@ -114,6 +115,12 @@ def main() -> int:
     res["10_backup_hf"] = "PASS" if _sh(f"{py} scripts/backup_checkpoint_hf.py --checkpoint-dir {staged} --repo-id dryrun-owner/eahtr-test --dry-run", cwd=repo, env=env, check=False) == 0 else "FAIL"
 
     print("\n=== PLUMBING SUMMARY ===", json.dumps(res, indent=2), flush=True)
+    for label, fname in (("PREFLIGHT", "pre.json"), ("VAL_BASE_SCORES", "base.json"), ("ANALYSIS", "ana.json"), ("PREF_AUDIT", "pa.json")):
+        fpath = args.work_dir / fname
+        if fpath.is_file():
+            data = json.loads(fpath.read_text(encoding="utf-8"))
+            payload = data.get("scores", data) if fname == "base.json" else data
+            print(f"\n=== {label} ===", json.dumps(payload, indent=2)[:1500], flush=True)
     oof0 = json.loads((mdir / "oof" / "oof_fold0_train.jsonl").read_text(encoding="utf-8").splitlines()[0])["image_path"]
     print(f"OOF0_IMG={oof0}", flush=True)
     failed = [k for k, v in res.items() if v.startswith("FAIL")]

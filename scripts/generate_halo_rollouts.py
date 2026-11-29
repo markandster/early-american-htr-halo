@@ -27,6 +27,7 @@ def main() -> int:
     parser.add_argument("--full-train-count", type=int, default=3000, help="Count for throughput/GPU-hour estimate")
     parser.add_argument("--min-reward-margin", type=float, default=0.05)
     parser.add_argument("--source-fold", default="oof", help="Fold tag recorded for preference provenance")
+    parser.add_argument("--max-new-tokens-cap", type=int, default=None, help="Optional hard cap overriding recommended_max_new_tokens for smoke/dry-run tests")
     parser.add_argument("--allow-eval-split", action="store_true", help="Allow val/test manifests explicitly (not for Stage-2 train export)")
     args = parser.parse_args()
 
@@ -71,7 +72,11 @@ def main() -> int:
         msgs = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": DIPLOMATIC_PROMPT}]}]
         prompt = proc.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
         inputs = proc(text=[prompt], images=[img], return_tensors="pt").to(model.device)
-        cap = recommended_max_new_tokens(len(tok(row["text"], add_special_tokens=False)["input_ids"]), min_tokens=2048)
+        cap = (
+            int(args.max_new_tokens_cap)
+            if args.max_new_tokens_cap is not None
+            else recommended_max_new_tokens(len(tok(row["text"], add_special_tokens=False)["input_ids"]), min_tokens=2048)
+        )
         comps, frs = [], []
         for idx in range(args.k):
             with torch.no_grad():
