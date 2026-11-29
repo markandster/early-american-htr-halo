@@ -27,7 +27,7 @@ This runbook documents the exact pinned revisions, hardware prerequisites, and c
 - **CPU Validation Host (macOS or Linux):** Python `3.12`, no GPU required for `pytest` or Tier-1/Tier-2 config validation.
 - **1× GPU Smoke Host (`scripts/run_halo_smoke.sh`):**
   - NVIDIA driver **`>= 560.28`** (`select_pytorch_cuda_index` picks `cu126` for `>= 560.28`, `cu128` for `>= 570.26`, `cu130` for `>= 580.65`, and fails closed below `560.28`).
-  - VRAM adaptive thresholds: `< 56 GiB` runs 4-bit QLoRA (`load_in_4bit: true`, `bnb_4bit_quant_storage: bfloat16` required so Gemma 4 `patch_ln1` does not fail with Float/BFloat16 mismatch during SFT; `< 32 GiB` such as a 24 GB L4 also sets `HALO_FLEX_SLIDING=0` and SMPO smoke `max_length: 2048` / `max_prompt_length: 1350`); `>= 56 GiB` (80 GB H100/A100) runs full BF16 at `max_length: 4096`.
+  - VRAM & shared-memory adaptive thresholds: `< 56 GiB` runs 4-bit QLoRA (`load_in_4bit: true`, `bnb_4bit_quant_storage: bfloat16` required so Gemma 4 `patch_ln1` does not fail with Float/BFloat16 mismatch during SFT; `< 32 GiB` such as a 24 GB L4 also caps SMPO smoke to `max_length: 2048` / `max_prompt_length: 1350`); `>= 56 GiB` (e.g., 80 GB H100/A100 or 96 GB RTX PRO 6000 Blackwell) runs full BF16 at `max_length: 4096`. Both launchers auto-set `HALO_FLEX_SLIDING=0` when `VRAM < 32 GiB` or SM block shared memory `< 148 KB` (`sm_89` L4 / `sm_120` RTX PRO 6000 Blackwell at `101,376 B`) so Halo falls back to PyTorch `sdpa` instead of hitting Triton shared-memory OOMs.
   - Disk: `~120 GB` free for Gemma 4 weights, virtual environment, working cache, and merged checkpoint.
   - Persistent-volume overrides (recommended on RunPod/cloud pods whose container `/` is small):
     ```bash

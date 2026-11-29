@@ -61,10 +61,20 @@ fi
 "${SMOKE_VENV}/bin/python" -c "from halo.trainers.sft import DistributedSFTTrainer; from halo.trainers.preference.smpo import SMPOTrainer; from halo.checkpoint.tools.adapter_merge import merge_peft_adapter; print('Halo trainer imports OK')"
 "${SMOKE_VENV}/bin/python" "${REPO_ROOT}/scripts/validate_halo_configs.py" --halo-repo "${HALO_DIR}"
 
-FLEX_ENV="1"
-if python3 -c "import sys; sys.exit(0 if float('${VRAM_GB}') < 32.0 else 1)"; then
-  FLEX_ENV="0"
+if [[ -n "${HALO_FLEX_SLIDING:-}" ]]; then
+  FLEX_ENV="${HALO_FLEX_SLIDING}"
+  SHMEM_BYTES="override"
+else
+  read -r FLEX_ENV SHMEM_BYTES < <("${SMOKE_VENV}/bin/python" - <<PY
+import torch
+from eahtr.pod_preflight import recommended_halo_flex_sliding
+props = torch.cuda.get_device_properties(0)
+shmem = getattr(props, "shared_memory_per_block_optin", None) or getattr(props, "shared_memory_per_block", None)
+print(recommended_halo_flex_sliding(vram_gb=float("${VRAM_GB}"), shared_mem_per_block_bytes=shmem), shmem if shmem is not None else "unknown")
+PY
+)
 fi
+echo "Resolved HALO_FLEX_SLIDING=${FLEX_ENV} (shmem=${SHMEM_BYTES} B)"
 
 echo "Staging pinned Gemma 4 12B (${GEMMA4_12B_REV}), fetching RevCity sample via HTTP Range, and checking Halo VLMDataCollator..."
 "${SMOKE_VENV}/bin/python" - <<PY

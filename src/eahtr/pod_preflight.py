@@ -19,6 +19,16 @@ DEFAULT_PINNED_PACKAGES: dict[str, str] = {
     "peft": "0.18.1",
 }
 REQUIRED_RUNTIME_PACKAGES: tuple[str, ...] = ("datasets", "Pillow")
+FLEX_SLIDING_MIN_SHARED_MEM_BYTES: int = 148_000
+
+
+def recommended_halo_flex_sliding(*, vram_gb: float, shared_mem_per_block_bytes: int | None = None) -> str:
+    """Return '0' when VRAM < 32 GiB or SM block shared memory < 148 KB (L4/RTX PRO 6000 Blackwell)."""
+    if vram_gb < 32.0:
+        return "0"
+    if shared_mem_per_block_bytes is not None and shared_mem_per_block_bytes < FLEX_SLIDING_MIN_SHARED_MEM_BYTES:
+        return "0"
+    return "1"
 
 
 def parse_driver_version(version_str: str) -> tuple[int, ...]:

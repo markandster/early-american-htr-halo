@@ -96,3 +96,10 @@ def test_dataset_manifest_and_cli_exit(tmp_path: Path, monkeypatch) -> None:
     )
     assert proc.returncode == 0, proc.stderr
     assert json.loads(out_json.read_text(encoding="utf-8"))["ready"] is True
+
+
+def test_recommended_halo_flex_sliding_guards_low_shmem_gpus() -> None:
+    assert pod_preflight.recommended_halo_flex_sliding(vram_gb=80.0, shared_mem_per_block_bytes=232_448) == "1"  # H100
+    assert pod_preflight.recommended_halo_flex_sliding(vram_gb=80.0, shared_mem_per_block_bytes=166_912) == "1"  # A100
+    assert pod_preflight.recommended_halo_flex_sliding(vram_gb=95.59, shared_mem_per_block_bytes=101_376) == "0"  # RTX PRO 6000 Blackwell
+    assert pod_preflight.recommended_halo_flex_sliding(vram_gb=22.49, shared_mem_per_block_bytes=101_376) == "0"  # L4

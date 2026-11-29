@@ -114,6 +114,23 @@ fi
 TRAIN_SCRIPT="${HALO_DIR}/scripts/training/sft.py"
 [[ "${STAGE}" == "smpo" ]] && TRAIN_SCRIPT="${HALO_DIR}/scripts/training/preference/smpo.py"
 
+if [[ -z "${HALO_FLEX_SLIDING:-}" ]]; then
+  read -r RESOLVED_FLEX RESOLVED_SHMEM < <("${PYTHON_BIN}" - <<'PY'
+import torch
+from eahtr.pod_preflight import recommended_halo_flex_sliding
+if not torch.cuda.is_available():
+    print("1", "nocuda")
+else:
+    props = torch.cuda.get_device_properties(0)
+    vram_gb = round(props.total_memory / float(1 << 30), 2)
+    shmem = getattr(props, "shared_memory_per_block_optin", None) or getattr(props, "shared_memory_per_block", None)
+    print(recommended_halo_flex_sliding(vram_gb=vram_gb, shared_mem_per_block_bytes=shmem), shmem if shmem is not None else "unknown")
+PY
+)
+  export HALO_FLEX_SLIDING="${RESOLVED_FLEX}"
+  echo "Auto-resolved HALO_FLEX_SLIDING=${HALO_FLEX_SLIDING} (shmem=${RESOLVED_SHMEM} B)"
+fi
+
 LOG_FILE="${WORK_DIR}/run_${MODEL_SIZE}_${STAGE}_${RUN_ID}.log"
 if [[ "${RESOLVED_EP}" -gt 1 || "${NUM_GPUS}" -gt 1 ]]; then
   torchrun --nproc_per_node="${NUM_GPUS}" "${TRAIN_SCRIPT}" "${RUN_YAML}" 2>&1 | tee "${LOG_FILE}"

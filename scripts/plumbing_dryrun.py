@@ -106,12 +106,17 @@ def main() -> int:
     res = {k: ("PASS" if _sh(c, cwd=repo, env=env, check=False) == 0 else "FAIL") for k, c in steps}
     if not skip_gen:
         pf0 = args.work_dir / "pf0.jsonl"
-        if pf0.exists() and pf0.read_text(encoding="utf-8").strip():
+        pf_val = args.work_dir / "pf_val.jsonl"
+        r9_val = _sh(
+            f"{py} scripts/generate_halo_rollouts.py --model-dir {staged} --train-jsonl {mdir}/val.jsonl --allow-eval-split --max-prompts 1 --k 2 --max-new-tokens-cap {args.max_new_tokens} --min-reward-margin 0.0 --source-fold val --out-pref-jsonl {pf_val}",
+            cwd=repo, env=env, check=False,
+        )
+        if pf0.exists() and pf0.read_text(encoding="utf-8").strip() and r9_val == 0 and pf_val.exists() and pf_val.read_text(encoding="utf-8").strip():
             r9a = _sh(f"{py} scripts/merge_oof_preferences.py --inputs {pf0} --out-jsonl {args.work_dir}/pt.jsonl --eval-manifests {mdir}/val.jsonl --min-reward-margin 0.0 --out-summary {args.work_dir}/pa.json", cwd=repo, env=env, check=False)
-            r9b = _sh(f"{py} scripts/export_halo_datasets.py --mode preference --train-jsonl {args.work_dir}/pt.jsonl --val-jsonl {args.work_dir}/pt.jsonl --out-dir {args.work_dir}/smpo --tokenizer {staged} --max-length 4096 --max-prompt-length 1600 --vision-tokens 1120", cwd=repo, env=env, check=False)
+            r9b = _sh(f"{py} scripts/export_halo_datasets.py --mode preference --train-jsonl {args.work_dir}/pt.jsonl --val-jsonl {pf_val} --out-dir {args.work_dir}/smpo --tokenizer {staged} --max-length 4096 --max-prompt-length 1600 --vision-tokens 1120", cwd=repo, env=env, check=False)
             res["9_merge_oof_smpo"] = "PASS" if (r9a == 0 and r9b == 0) else f"FAIL({r9a},{r9b})"
         else:
-            res["9_merge_oof_smpo"] = "SKIP_EMPTY_PREF"
+            res["9_merge_oof_smpo"] = f"FAIL_VAL({r9_val})" if r9_val != 0 else "SKIP_EMPTY_PREF"
     res["10_backup_hf"] = "PASS" if _sh(f"{py} scripts/backup_checkpoint_hf.py --checkpoint-dir {staged} --repo-id dryrun-owner/eahtr-test --dry-run", cwd=repo, env=env, check=False) == 0 else "FAIL"
 
     print("\n=== PLUMBING SUMMARY ===", json.dumps(res, indent=2), flush=True)
