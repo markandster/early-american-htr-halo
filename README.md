@@ -82,6 +82,7 @@ See [docs/TRAINING_PLAN.md](docs/TRAINING_PLAN.md) for the full competition trai
 │   ├── merge_oof_preferences.py  # Multi-fold OOF preference merger & eval-leakage auditor
 │   ├── backup_checkpoint_hf.py   # Validated private Hugging Face Hub checkpoint backup CLI
 │   ├── modal_halo_smoke.py       # Serverless 80 GB+ BF16 Modal smoke runner (run_halo_smoke.sh)
+│   ├── plumbing_dryrun.py        # End-to-end 1-command GPU plumbing verification runner
 │   ├── preflight_pod.py          # Dec 1 cloud pod GPU/disk/Halo/dataset pre-flight CLI
 │   ├── validate_halo_configs.py  # Two-tier Halo config validator (CI + --halo-repo CPU Tier-2)
 │   ├── stage_gemma4_highres.py   # Writable config + symlinked weight 1120-token Gemma 4 staging
