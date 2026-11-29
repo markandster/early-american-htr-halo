@@ -121,8 +121,11 @@ def check_python_packages(
             installed[pkg] = None
             missing.append(pkg)
             continue
-        if pkg in pinned and ver != pinned[pkg]:
-            mismatches.append(f"{pkg}=={ver} (expected {pinned[pkg]})")
+        if pkg in pinned:
+            exp = pinned[pkg]
+            lhs = ver if "+" in exp else ver.split("+", 1)[0]
+            if lhs != exp:
+                mismatches.append(f"{pkg}=={ver} (expected {exp})")
 
     if missing:
         return {"name": "packages", "status": "fail", "installed": installed, "detail": f"Missing package(s): {', '.join(missing)}"}

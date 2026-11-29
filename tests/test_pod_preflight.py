@@ -45,6 +45,12 @@ def test_disk_packages_and_secret_redaction(tmp_path: Path, monkeypatch) -> None
     assert pod_preflight.check_python_packages(strict=False)["status"] == "warn"
     assert pod_preflight.check_python_packages(strict=True)["status"] == "fail"
 
+    cuda_versions = {"torch": "2.11.0+cu130", "transformers": "5.23.0", "trl": "1.14.2", "peft": "0.18.1", "datasets": "5.2.0", "Pillow": "13.0.0"}
+    monkeypatch.setattr(pod_preflight.importlib_metadata, "version", lambda name: cuda_versions[name])
+    cuda_res = pod_preflight.check_python_packages(strict=True)
+    assert cuda_res["status"] == "pass"
+    assert cuda_res["installed"]["torch"] == "2.11.0+cu130"
+
     secret = "hf_SUPERSECRET_TOKEN_VALUE_12345"
     monkeypatch.setenv("HF_TOKEN", secret)
     tok_res = pod_preflight.check_hf_token(required=True)
