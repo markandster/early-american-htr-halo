@@ -171,12 +171,16 @@ import torch
 from datasets import load_from_disk
 from peft import PeftModel
 from safetensors.torch import load_file
-from transformers import AutoModelForImageTextToText, AutoProcessor, BitsAndBytesConfig
+from ruamel.yaml import YAML
+from transformers import AutoConfig, AutoModelForImageTextToText, AutoProcessor, BitsAndBytesConfig
+from halo.model_loading.model_preparation import apply_family_patches
 from eahtr.candidates import DIPLOMATIC_PROMPT
 from eahtr.halo_smoke import verify_stage_continuity_logprobs
 
 work = Path("${WORK_DIR}")
 out_root = Path("${OUTPUT_DIR}")
+smpo_yaml = out_root / "configs" / "smoke_vlm_smpo.yaml"
+requested_attention = YAML(typ="safe").load(smpo_yaml)["attn_implementation"]
 sft_ds_path = work / "datasets" / "halo_vlm_sft_smoke"
 ds = load_from_disk(str(sft_ds_path))["train"]
 sample_rows = [ds[0], ds[min(1, len(ds) - 1)]]
@@ -217,7 +221,16 @@ def _score_examples(
     model_path: Path, *, adapter_dir: Path | None = None, check_generate: bool = False, fp32_norms_autocast: bool = False
 ) -> list[float]:
     proc = AutoProcessor.from_pretrained(str(model_path))
-    load_kw = {"torch_dtype": torch.bfloat16, "device_map": "auto", "attn_implementation": "sdpa"}
+    # Match Halo's Stage 2 attention path when scoring the reference model.
+    # Gemma 4 can resolve requested SDPA to FlexAttention for sliding layers.
+    config = AutoConfig.from_pretrained(str(model_path))
+    attention = apply_family_patches(config, requested_attention)
+    load_kw = {
+        "config": config,
+        "torch_dtype": torch.bfloat16,
+        "device_map": "auto",
+        "attn_implementation": attention,
+    }
     if bnb_cfg is not None:
         load_kw["quantization_config"] = bnb_cfg
     mdl = AutoModelForImageTextToText.from_pretrained(str(model_path), **load_kw)

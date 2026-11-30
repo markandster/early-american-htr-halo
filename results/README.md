@@ -27,3 +27,17 @@ Every reported evaluation records:
 | `google/gemma-4-12B-it` | `ARM=real` QLoRA smoke (`main@89af415`) | `57.35%` / `38.12%` | `33.98%` / `37.80%` | `38.69%` / `14.84%` / `35.89%` | `+79.75 pp` (`swap CER 117.01%`) | `2/24` / `2/24` / `2/24` | `0` / `0` / `0` | `0.5595` | `124/124` pages, `0` OOMs (`10m55s`), `1,066` image tokens, trainable `model.embed_vision` |
 
 Diagnostic note: `line_boundary_f1_pct=14.84%` and `2/24` loop/capped pages on this 124-page smoke are primary targets for pre-competition error analysis, full-corpus (`2,897`-page) training, and Stage 2 SMPO / repetition-penalty gating.
+
+## Pre-Competition 80 GB A100 BF16 Smoke Record (`main@a67c784`)
+
+Environment: `NVIDIA A100-SXM4-80GB` (`driver=580.82.07`), Halo `53fe34adcc4ef4bef9979ffaa1d50b5b5d4948b2`, `torch 2.11.0+cu130`, `transformers 5.23.0`, `peft 0.18.1`, `trl 1.14.2`, native BF16 LoRA (`load_in_4bit: false`, no 4-bit quantization), `1,092` image tokens, `<turn|>` label ID `106`.
+
+| Run Variant | Exit | SFT Losses (5 steps) | SFT Adapter vs. Unmodified | Merge/Export & Natural Stop | Stage 1 → Stage 2 Continuity (`tol=0.15`) | Live PEFT vs. Merged Warning | SMPO Losses (5 steps) | Artifact / Publication Status |
+|---|---|---|---|---|---|---|---|---|
+| **Unmodified `main@a67c784`** | **`1` (FAIL)** | `[1.699, 1.351, 1.580, 1.214, 1.225]` | Reference (`checkpoint-5`) | Pass | **FAIL** (`diff=0.671921 > 0.15`; reference used stock `sdpa` vs. trainer `sdpa_flex_sliding`) | Warn `1.094727` (`base→SFT shift=4.736654`; passed abort guard) | `[2.478, 1.886, 2.576, 2.123, 2.584]` (continued after fail marker) | Published baseline code (`main@a67c784`) |
+| **Temporary-checkout patched rerun** (`scripts/run_halo_smoke.sh` only) | **`0` (PASS)** | `[1.699, 1.351, 1.58, 1.214, 1.225]` | **Byte-for-byte identical** | Pass | **PASS** (**`0.0`** across all `32/32` comparisons under unchanged `0.15` limit) | Warn `0.691659` (passed separate abort guard) | `[2.478, 1.886, 2.576, 2.123, 2.584]` | [Fix included in this revision](../scripts/run_halo_smoke.sh). Colab run log: `/tmp/halo_smoke_a100_fixed.log` |
+
+The tested and committed script has Git blob ID `246bf0ac281898351f34f9051ac5280f274a014a`. From this revision, `git log -1 --format=%H -- scripts/run_halo_smoke.sh` returns the landing commit SHA.
+
+- **Resolved Continuity Failure vs. Remaining Merge Warning:** Reproducing the unmodified failure on identical frozen input tensors—both before adapters were created and with adapters disabled, under BF16 on both loads—showed the `0.671921` discrepancy came solely from the reference loader using stock `sdpa` while Halo's `SMPOTrainer` applied `apply_family_patches` (`sdpa_flex_sliding`). Resolving the reference backend through Halo's `apply_family_patches` (reading the requested backend from the generated SMPO YAML with training backend, thresholds, and assertions unchanged) reduced Stage 1 → Stage 2 continuity discrepancy to exact `0.0` across all `32` comparisons.
+- **Separate Merge Warning Scope:** The live-PEFT-vs-merged advisory warning (`1.094727` unmodified / `0.691659` patched) compares unmerged BF16 LoRA (`W x + s B(Ax)`) against merged BF16 linear weights (`(W + s BA) x`) on Gemma 4; it passed its separate abort guard and remains distinct from the resolved Stage 1 → Stage 2 continuity check.
