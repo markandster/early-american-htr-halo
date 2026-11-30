@@ -6,7 +6,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HALO_DIR="${HALO_DIR:-/tmp/halo}"
-HALO_COMMIT="${HALO_COMMIT:-53fe34adcc4ef4bef9979ffaa1d50b5b5d4948b2}"
+HALO_COMMIT="${HALO_COMMIT:-997dac3cc99640e6c445fae631d1f864a74b6a01}"
 GEMMA4_12B_REV="${GEMMA4_12B_REV:-43c9d014b231}"
 SMOKE_VENV="${SMOKE_VENV:-/tmp/halo-gpu-smoke-venv}"
 WORK_DIR="${WORK_DIR:-/tmp/eahtr_halo_smoke}"
@@ -45,11 +45,11 @@ else
   uv pip install --python "${SMOKE_VENV}/bin/python" --index-url "${TORCH_INDEX}" "torch==2.11.0" "torchvision==0.26.0"
   uv pip install --python "${SMOKE_VENV}/bin/python" \
     --extra-index-url "${TORCH_INDEX}" --index-strategy unsafe-best-match \
-    "transformers==5.23.0" "trl==1.14.2" "peft==0.18.1" "accelerate>=1.11.0,<1.12.0" \
-    "datasets>=4.8.5,<5.0.0" "ruamel.yaml>=0.19.1,<0.20.0" "pydantic>=2.6.4,<3.0.0" \
+    "transformers==5.24.1" "trl==1.14.2" "peft==0.22.0" "accelerate>=1.11.0,<1.12.0" \
+    "datasets>=5.0.1,<6.0.0" "ruamel.yaml>=0.19.1,<0.20.0" "pydantic>=2.6.4,<3.0.0" \
     "huggingface-hub>=1.0.0,<2.0.0" "pyarrow>=24.0.0,<25.0.0" "tokenizers>=0.23.1,<0.24.0" \
     "bitsandbytes>=0.49.2,<0.50.0" "liger-kernel>=0.8.4,<0.9.0" "flash-linear-attention>=0.6.0,<0.7.0" \
-    "multiprocess>=0.70.19,<0.71.0" "pandas>=2.2.1,<3.0.0" pillow "wandb>=0.25.0,<0.26.0" \
+    "multiprocess>=0.70.19,<0.71.0" "pandas>=2.2.1,<3.0.0" "pillow>=13.0,<14.0" "wandb>=0.25.0,<0.26.0" \
     "clearml>=2.0.2,<3.0.0" "tabulate>=0.9.0,<0.10.0" "boto3>=1.35.0,<2.0.0" \
     "s3fs>=2024.6.0" "openai>=1.44.1,<2.0.0" "backoff>=2.2.1,<3.0.0" \
     "typer>=0.25.1,<0.26.0" "click>=8.1.0,<9.0.0" einops

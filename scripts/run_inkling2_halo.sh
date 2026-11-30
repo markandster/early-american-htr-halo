@@ -31,7 +31,7 @@ if [[ "${STAGE}" != "sft" && "${STAGE}" != "smpo" ]]; then
   exit 1
 fi
 if [[ "${STAGE}" == "smpo" && "${ALLOW_BASE_SMPO:-0}" != "1" ]]; then
-  echo "ERROR: Inkling STAGE=smpo cannot reload frozen-quantized SFT adapters in Halo 53fe34a and trains from base; set ALLOW_BASE_SMPO=1 to run Stage 2 from base." >&2
+  echo "ERROR: Inkling STAGE=smpo cannot reload frozen-quantized SFT adapters in Halo 1.3.0 (997dac3c) and trains from base; set ALLOW_BASE_SMPO=1 to run Stage 2 from base." >&2
   exit 1
 fi
 

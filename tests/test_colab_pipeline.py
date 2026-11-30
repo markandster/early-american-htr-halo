@@ -211,7 +211,7 @@ def test_generated_notebook_valid_json_ast_and_public_only(tmp_path: Path) -> No
         "hard_case_held_out",
         "ROLLOUT_SOURCE",
         "ALLOW_IN_SAMPLE_TRAIN_ROLLOUTS",
-        "transformers==5.23.0",
+        "transformers==5.24.1",
         "PINNED_REPO_COMMIT",
         "is_out_of_fold",
         "image_dhash",
@@ -320,7 +320,7 @@ def test_halo_yaml_configs_match_schema_and_ink2_rules() -> None:
         assert loaded[name]["frozen_quantized_experts"] is True
         assert loaded[name]["expert_parallel_size"] >= 2
         assert loaded[name]["lora_r"] % 8 == 0
-        assert "o_proj" in loaded[name]["lora_target_modules"]
+        assert "o_proj.linear" in loaded[name]["lora_target_modules"]
 
 
 def test_halo_jinja_templates_satisfy_smpo_and_inference_prefix_invariant() -> None:

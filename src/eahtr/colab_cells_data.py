@@ -32,7 +32,7 @@ This notebook mirrors our high-resolution, trainable-vision, sham-controlled tra
 """
 
 CELL_2_SETUP_SOURCE = """
-!pip install -q "transformers==5.23.0" "peft==0.18.1" "accelerate>=1.11.0,<1.12.0" "bitsandbytes>=0.49.2,<0.50.0" "rapidfuzz>=3.9.0" "pyyaml>=6.0" "tqdm>=4.66"
+!pip install -q "transformers==5.24.1" "peft==0.22.0" "accelerate>=1.11.0,<1.12.0" "bitsandbytes>=0.49.2,<0.50.0" "rapidfuzz>=3.9.0" "pyyaml>=6.0" "tqdm>=4.66"
 
 import csv
 import gc

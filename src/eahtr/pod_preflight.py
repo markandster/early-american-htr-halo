@@ -14,9 +14,9 @@ from .halo_validate import validate_yaml_configs_tier2
 
 DEFAULT_PINNED_PACKAGES: dict[str, str] = {
     "torch": "2.11.0",
-    "transformers": "5.23.0",
+    "transformers": "5.24.1",
     "trl": "1.14.2",
-    "peft": "0.18.1",
+    "peft": "0.22.0",
 }
 REQUIRED_RUNTIME_PACKAGES: tuple[str, ...] = ("datasets", "Pillow")
 FLEX_SLIDING_MIN_SHARED_MEM_BYTES: int = 148_000

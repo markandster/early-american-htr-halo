@@ -3,7 +3,7 @@
 [![CI](https://github.com/markandster/early-american-htr-halo/actions/workflows/ci.yml/badge.svg)](https://github.com/markandster/early-american-htr-halo/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-Standalone **Apache-2.0** post-training toolkit, corpus hygiene pipeline, two-tier config validator, and verifiable archival preference/reward framework for **document-group disjoint (and optional creator-disjoint) 18th-century American diplomatic handwriting recognition** (c. 1750–1800 English round hand), designed for [White Circle Halo](https://github.com/whitecircle/halo) (`v1.3.0rc2`) and optional local quantized (MLX) workstation inference.
+Standalone **Apache-2.0** post-training toolkit, corpus hygiene pipeline, two-tier config validator, and verifiable archival preference/reward framework for **document-group disjoint (and optional creator-disjoint) 18th-century American diplomatic handwriting recognition** (c. 1750–1800 English round hand), designed for [White Circle Halo](https://github.com/whitecircle/halo) (`v1.3.0`) and optional local quantized (MLX) workstation inference.
 
 ---
 
@@ -113,7 +113,7 @@ pytest -v
 python scripts/validate_halo_configs.py
 ```
 
-Run clean-room Tier-2 parser validation against an external `whitecircle/halo` (`v1.3.0rc2`) checkout inside Python 3.12:
+Run clean-room Tier-2 parser validation against an external `whitecircle/halo` (`v1.3.0`) checkout inside Python 3.12:
 
 ```bash
 python scripts/validate_halo_configs.py --halo-repo /tmp/halo
@@ -157,4 +157,4 @@ All active base checkpoints (`google/gemma-4-12B-it` and `thinkingmachines/Inkli
 
 ## License
 
-Code, configs, templates, and reward scripts in this repository remain under the [Apache License, Version 2.0](LICENSE). White Circle Halo (`whitecircle/halo@v1.3.0rc2`) is never vendored here and remains separate under the Halo License. External datasets and base model weights remain under their respective permissive licenses (see [NOTICE](NOTICE)).
+Code, configs, templates, and reward scripts in this repository remain under the [Apache License, Version 2.0](LICENSE). White Circle Halo (`whitecircle/halo@v1.3.0`) is never vendored here and remains separate under the Halo License. External datasets and base model weights remain under their respective permissive licenses (see [NOTICE](NOTICE)).

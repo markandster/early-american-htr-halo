@@ -31,7 +31,7 @@ lora_r: 8
 lora_alpha: 16
 lora_dropout: 0.0
 lora_target_modules:
-  - o_proj
+  - o_proj.linear
   - gate_up_proj
   - down_proj
 

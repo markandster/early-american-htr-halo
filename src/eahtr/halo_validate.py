@@ -128,8 +128,8 @@ def _validate_single_tier1(yaml_path: Path, repo_root: Path) -> dict[str, Any]:
         if cfg.get("frozen_quantized_experts") is not True:
             raise ValueError(f"{name}: Inkling-2-Small requires frozen_quantized_experts: true")
         targets = cfg.get("lora_target_modules") or []
-        if "o_proj" not in targets:
-            raise ValueError(f"{name}: Inkling-2-Small requires o_proj alongside expert LoRA targets")
+        if "o_proj.linear" not in targets:
+            raise ValueError(f"{name}: Inkling-2-Small requires o_proj.linear alongside expert LoRA targets")
 
     if is_smpo:
         if cfg.get("loss_type") != "smooth_lower_bound":

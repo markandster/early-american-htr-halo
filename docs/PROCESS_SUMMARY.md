@@ -9,7 +9,7 @@
 
 Transcribing 18th-century American manuscripts requires strict **diplomatic fidelity**: models must preserve original spelling, abbreviations, punctuation, and physical line breaks without silent editorial modernization, hallucinated bracketed markup, or runaway repetition loops. Off-the-shelf vision-language models (VLMs) frequently fail on these documents—producing degenerate dash-line loops, non-terminating generations, and unprompted modernization—while naive fine-tuning without document-aware splitting or layout controls risks severe data leakage and gradient collapse.
 
-This paper summarizes the complete end-to-end engineering lifecycle of `early-american-htr-halo`, an open-source, clean-room post-training and evaluation pipeline built on the Halo framework (`whitecircle/halo@53fe34a`). We document:
+This paper summarizes the complete end-to-end engineering lifecycle of `early-american-htr-halo`, an open-source, clean-room post-training and evaluation pipeline targeting White Circle Halo (`whitecircle/halo@v1.3.0`, `997dac3c`; pre-competition GPU smokes ran on `53fe34a`). We document:
 1. **Everything completed prior to competition launch**, including leakage-free corpus curation, multi-fold out-of-fold (OOF) and cross-corpus benchmarks, custom VLM training configs not shipped upstream in Halo, pre-exported Arrow `DatasetDict` artifacts, Apple Silicon MLX export parity checks, and live 24 GB L4 QLoRA pilot runs demonstrating a **113.67 percentage-point reduction in strict CER** (`151.79%` zero-shot baseline down to `38.12%` after 124 training pages).
 2. **The full execution plan for December 1–10**, detailing the progression from primary dense VLM post-training (`Gemma-4-12B-it`) and sham/OOF negative controls through conditional Mixture-of-Experts (`Gemma-4-26B-A4B-it`, `Inkling-2-Small`) and larger dense (`Gemma-4-31B-it`) tracks governed by explicit operational kill switches.
 3. **The software, model, metric, and hardware stack**, spanning pinned Halo/PyTorch dependencies, verifiable reward math, 24 GB pilot GPUs, 80 GB+ Hopper/Blackwell/Ampere training nodes, multi-GPU vLLM serving, and local Apple Silicon MLX quantization.
@@ -94,13 +94,13 @@ flowchart LR
 
 ### 3.2 Software & Framework Stack
 
-Upstream `whitecircle/halo@53fe34a` did not ship VLM training configurations for either the Gemma 4 Unified or Inkling 2 model families. `early-american-htr-halo` fills this gap with validated custom configurations, chat templates, and pinned runtime libraries:
+Upstream `whitecircle/halo` (`53fe34a` / `v1.3.0` `997dac3c`) did not ship VLM training configurations for either the Gemma 4 Unified or Inkling 2 model families. `early-american-htr-halo` fills this gap with validated custom configurations, chat templates, and pinned runtime libraries:
 
-- **Core Post-Training Engine:** `whitecircle/halo@53fe34a` paired with `gram-newton-schulz@244a451d684a39d68f593aef03b6fe7cfa6a31d1`.
-- **Pinned Python ML Stack:** `torch==2.11.0`, `transformers==5.23.0`, `trl==1.14.2`, `peft==0.18.1`.
-- **Container & Driver Compatibility:** NVIDIA driver `>= 560.28`; official Halo competition container targets `public.ecr.aws/whitecircle/halo:hopper-1.3.0rc2`, `:blackwell-1.3.0rc2`, and `halo:vllm-0.1.dev25249`.
+- **Core Post-Training Engine:** `whitecircle/halo@v1.3.0` (`997dac3c`) paired with `gram-newton-schulz@244a451d684a39d68f593aef03b6fe7cfa6a31d1`.
+- **Pinned Python ML Stack:** `torch==2.11.0`, `transformers==5.24.1`, `trl==1.14.2`, `peft==0.22.0`, `datasets>=5.0.1,<6.0.0`, `Pillow>=13.0,<14.0` (upgraded from pre-launch `1.3.0rc2` pins `transformers==5.23.0`, `peft==0.18.1`, `Pillow==12.3.0`).
+- **Container & Driver Compatibility:** NVIDIA driver `>= 560.28` (`R580+` for official ECR containers); official Halo competition container targets `public.ecr.aws/whitecircle/halo:hopper-1.3.0`, `:blackwell-1.3.0`, and `halo:vllm-0.1.dev25249-1.3.0` (also launchable via `whitehalo`).
 - **Local Apple Silicon Stack:** `mlx==0.32.5` and `mlx-vlm==0.8.1` (providing native `mlx_vlm.models.gemma4_unified` and `inkling2` architectures), verified with CLI flags `--hf-path`, `--mlx-path`, and `-q --q-bits 8`.
-- **Repo Hygiene & Offline CI Verification:** Automated CPU test suites pass cleanly in two isolated virtual environments (`65 passed, 3 skipped` and `68 passed`), all custom configs pass schema validation (`11/11` Tier-1 and `11/11` Tier-2 checks against upstream `halo@53fe34a`), notebooks pass AST checks, max `.py` module length is bounded (`450` lines in `src/eahtr/halo_smoke.py`), and GitHub Actions CI passes clean-room checks (`0` leakage matches).
+- **Repo Hygiene & Offline CI Verification:** Automated CPU test suites pass in two isolated virtual environments, all custom configs pass schema validation (`11/11` Tier-1 and `11/11` Tier-2 checks against upstream `halo@v1.3.0` `997dac3c`), notebooks pass AST checks, max `.py` module length is bounded (`450` lines in `src/eahtr/halo_smoke.py`), and GitHub Actions CI passes clean-room checks (`0` leakage matches).
 
 ### 3.3 Target Models & Critical Engineering Fixes
 
@@ -222,7 +222,7 @@ flowchart TD
 ### 5.1 Phased Schedule
 
 - **Phase 1 — Infrastructure Pre-Flight & Full BF16 Primary SFT (Dec 1–2):**
-  - Spin up `80 GB+` Hopper/Blackwell/Ampere pod using Halo's official container (`hopper-1.3.0rc2` / `blackwell-1.3.0rc2`) and mount pre-built Arrow `DatasetDict`s (`halo_vlm_sft`, `halo_vlm_sft_sham`).
+  - Spin up `80 GB+` Hopper/Blackwell/Ampere pod using Halo's official `1.3.0` container (`hopper-1.3.0` / `blackwell-1.3.0`) and mount pre-built Arrow `DatasetDict`s (`halo_vlm_sft`, `halo_vlm_sft_sham`).
   - Execute full-corpus (`2,897` pages) Stage 1 BF16 SFT on `google/gemma-4-12B-it`, logging batch-0 `1,120` soft tokens and `train/val` convergence.
   - Execute `ARM=sham` control run using `halo_vlm_sft_sham` to establish the exact causal contribution of aligned image-text training over format tuning alone.
 - **Phase 2 — 4-Fold OOF Generation & Dec 3 Go/No-Go Gate (Dec 3):**

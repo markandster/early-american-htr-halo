@@ -12,7 +12,7 @@ def install_cpu_gpu_stubs() -> dict[str, Any]:
     """Register minimal in-memory stubs for optional CUDA packages during CPU validation."""
     class _DummySymbol:
         def __init__(self, *args: Any, **kwargs: Any) -> None:
-            pass
+            self.value = args[0] if args else 0
 
         def __call__(self, *args: Any, **kwargs: Any) -> "_DummySymbol":
             return self
@@ -53,6 +53,11 @@ def install_cpu_gpu_stubs() -> dict[str, Any]:
             modules["triton.errors"],
         )
         modules["triton.language.extra.libdevice"].tanh = lambda x: x
+        modules["triton.language"].constexpr = type(
+            "constexpr",
+            (),
+            {"__init__": lambda self, value=0: setattr(self, "value", value)},
+        )
         modules["triton.runtime.jit"].JITFunction = type("JITFunction", (), {})
         modules["triton.runtime.autotuner"].Autotuner = type("Autotuner", (), {})
         modules["triton.errors"].TritonError = type("TritonError", (Exception,), {})

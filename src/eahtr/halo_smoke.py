@@ -19,8 +19,8 @@ __all__ = ["fetch_revcity_smoke_sample"]
 
 DEFAULT_SMOKE_PROMPT = DIPLOMATIC_PROMPT
 _HALO_DOCKER_HINT = (
-    "public.ecr.aws/whitecircle/halo:hopper-1.3.0rc2 or "
-    "public.ecr.aws/whitecircle/halo:blackwell-1.3.0rc2"
+    "public.ecr.aws/whitecircle/halo:hopper-1.3.0 or "
+    "public.ecr.aws/whitecircle/halo:blackwell-1.3.0"
 )
 
 

@@ -10,4 +10,4 @@ External Dataset, Model & Framework Provenance (not bundled in this repository):
 - google/gemma-4-12B-it (HF commit 43c9d014b231): Apache-2.0
 - thinkingmachines/Inkling-2-Small (HF commit 885d78bfca61): Apache-2.0
 - Training framework target: White Circle Halo (https://github.com/whitecircle/halo,
-  release v1.3.0rc2, commit 53fe34a), kept strictly external under the Halo License.
+  release v1.3.0, commit 997dac3c), kept strictly external under the Halo License.

@@ -40,12 +40,12 @@ def test_disk_packages_and_secret_redaction(tmp_path: Path, monkeypatch) -> None
     disk_fail = pod_preflight.check_disk_space(tmp_path, min_free_gb=1e9)
     assert disk_fail["status"] == "fail"
 
-    versions = {"torch": "2.11.0", "transformers": "5.22.0", "trl": "1.14.2", "peft": "0.18.1", "datasets": "4.0.0", "Pillow": "12.0.0"}
+    versions = {"torch": "2.11.0", "transformers": "5.23.0", "trl": "1.14.2", "peft": "0.18.1", "datasets": "4.0.0", "Pillow": "12.0.0"}
     monkeypatch.setattr(pod_preflight.importlib_metadata, "version", lambda name: versions[name])
     assert pod_preflight.check_python_packages(strict=False)["status"] == "warn"
     assert pod_preflight.check_python_packages(strict=True)["status"] == "fail"
 
-    cuda_versions = {"torch": "2.11.0+cu130", "transformers": "5.23.0", "trl": "1.14.2", "peft": "0.18.1", "datasets": "5.2.0", "Pillow": "13.0.0"}
+    cuda_versions = {"torch": "2.11.0+cu130", "transformers": "5.24.1", "trl": "1.14.2", "peft": "0.22.0", "datasets": "5.2.0", "Pillow": "13.0.0"}
     monkeypatch.setattr(pod_preflight.importlib_metadata, "version", lambda name: cuda_versions[name])
     cuda_res = pod_preflight.check_python_packages(strict=True)
     assert cuda_res["status"] == "pass"
@@ -79,7 +79,7 @@ def test_dataset_manifest_and_cli_exit(tmp_path: Path, monkeypatch) -> None:
     assert m_res["status"] == "pass" and m_res["rows"] == 1
 
     monkeypatch.delenv("HF_TOKEN", raising=False)
-    versions = {"torch": "2.11.0", "transformers": "5.23.0", "trl": "1.14.2", "peft": "0.18.1", "datasets": "4.0.0", "Pillow": "12.0.0"}
+    versions = {"torch": "2.11.0", "transformers": "5.24.1", "trl": "1.14.2", "peft": "0.22.0", "datasets": "5.0.1", "Pillow": "13.0.0"}
     monkeypatch.setattr(pod_preflight.importlib_metadata, "version", lambda name: versions[name])
     agg = pod_preflight.run_pod_preflight(
         work_dir=tmp_path, min_free_gb=0.01, skip_gpu=True,

@@ -11,7 +11,7 @@ from typing import Any, Mapping, Sequence
 DEFAULT_INKLING_CELL_SIZE = (40, 40)
 DEFAULT_IMAGE_TOKEN_STR = "<|unused_200054|>"
 RESAMPLE_FILTER_NAME = "LANCZOS"
-PINNED_PILLOW_VERSION = "12.3.0"
+PINNED_PILLOW_VERSION = "13.0.0"
 
 
 def _resolve_lanczos_filter(image_mod: Any) -> Any:
