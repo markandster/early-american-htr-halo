@@ -125,6 +125,8 @@ Run the 1× GPU 5-step Halo SFT → merge → continuity → SMPO smoke test (or
 bash scripts/run_halo_smoke.sh
 ```
 
+The five-step smoke and all 10 plumbing checks passed on a live A100. See the [A100 verification record](docs/PROCESS_SUMMARY.md#44-80-gb-a100-bf16-pre-competition-smoke-maina67c784-failure--patched-rerun) and [plumbing results](docs/PROCESS_SUMMARY.md#45-live-a100-plumbing-dry-run).
+
 Run canonical Gemma 4 `12B` Halo Stage 1 training & export:
 
 ```bash

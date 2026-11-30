@@ -177,8 +177,25 @@ Nine consecutive automated probes on Colab Pro+ (`checks #1–#9`) returned `0` 
 Running `scripts/run_halo_smoke.sh` natively in BF16 LoRA (`load_in_4bit: false`, `NVIDIA A100-SXM4-80GB`, `driver=580.82.07`, Halo `53fe34adcc4ef4bef9979ffaa1d50b5b5d4948b2`, `torch 2.11.0+cu130`, `transformers 5.23.0`, `peft 0.18.1`, `trl 1.14.2`) surfaced and isolated a smoke-harness reference-loading discrepancy:
 - **Unmodified `main@a67c784` Run (Exit `1` — Failed Continuity Gate):** Passed `1,092` visual tokens, `<turn|>` label ID `106`, Stage 1 `checkpoint-5` SFT losses (`[1.699, 1.351, 1.580, 1.214, 1.225]`), merge/export + deterministic natural stop, and 5-step Stage 2 SMPO losses (`[2.478, 1.886, 2.576, 2.123, 2.584]`), but warned at `1.094727` on live-PEFT vs. merged (`base→SFT shift = 4.736654`, within its separate abort guard) and **failed the fresh-process continuity gate at `diff=0.671921 > 0.15`**.
 - **Root-Cause Isolation:** Reproducing the exact `0.671921` diff on identical frozen input tensors—both before adapters existed and with adapters disabled, under BF16 in both paths—proved the Stage 1 → Stage 2 weight handoff itself was intact: the reference loader used stock `sdpa`, whereas Halo's `SMPOTrainer` applied Gemma `apply_family_patches` (`sdpa_flex_sliding`). Matching that attention setup on the independent reference dropped the trainer-vs-reference difference to exact `0.0`.
-- **Patched Rerun (Exit `0`, Pass):** The live rerun tested the exact [smoke script in this revision](../scripts/run_halo_smoke.sh) in a temporary checkout. Resolving the reference attention backend through `apply_family_patches` using the generated SMPO YAML's backend request produced a byte-for-byte identical SFT adapter (`[1.699, 1.351, 1.58, 1.214, 1.225]`), exact `0.0` agreement across all `32/32` continuity comparisons (`<= 0.15`), and identical SMPO losses (`[2.478, 1.886, 2.576, 2.123, 2.584]`).
+- **Patched Rerun (Exit `0`, Pass):** The live rerun tested the exact [smoke script published in `72390f8`](https://github.com/markandster/early-american-htr-halo/blob/72390f83068a46c335a72425a73bf631c38c99fe/scripts/run_halo_smoke.sh) in a temporary checkout. Resolving the reference attention backend through `apply_family_patches` using the generated SMPO YAML's backend request produced a byte-for-byte identical SFT adapter (`[1.699, 1.351, 1.58, 1.214, 1.225]`), exact `0.0` agreement across all `32/32` continuity comparisons (`<= 0.15`), and identical SMPO losses (`[2.478, 1.886, 2.576, 2.123, 2.584]`).
 - **Distinction Between Resolved Failure and Remaining Merge Warning:** The Stage 1 → Stage 2 continuity failure (`0.671921 > 0.15`) is resolved by matching the trainer’s attention setup in the harness; the separate live-PEFT-vs-merged advisory warning (`1.094727` unmodified / `0.691659` patched) compares unmerged BF16 LoRA (`W x + s B(Ax)`) against folded BF16 weights (`(W + s BA) x`) and passed its separate abort guard.
+
+### 4.5 Live A100 Plumbing Dry Run
+
+On 2026-11-30 at 07:38 UTC, [`scripts/plumbing_dryrun.py`](https://github.com/markandster/early-american-htr-halo/blob/72390f83068a46c335a72425a73bf631c38c99fe/scripts/plumbing_dryrun.py) ran on a Colab A100 at `72390f8` and exited `0` with all 10 steps passing. The checkout and run files were under `/tmp`.
+
+| Step | Result |
+|---|---|
+| `1_oof_folds` | PASS |
+| `2_sft_ds` | PASS |
+| `3_sham_ds` | PASS |
+| `4_preflight` | PASS |
+| `5_eval_base` | PASS |
+| `6_eval_swap` | PASS |
+| `7_analyze` | PASS |
+| `8_rollouts` | PASS |
+| `9_merge_oof_smpo` | PASS |
+| `10_backup_hf` | PASS (`--dry-run`) |
 
 ---
 
