@@ -17,7 +17,9 @@ Every reported evaluation records:
 | `google/gemma-4-12B-it` | Stage 1 VLM SFT (Halo Primary) | `revcity-val` / frozen `test_public` | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ (8-bit <= 12.5 GiB) | Non-thinking parity template, trainable vision |
 | `google/gemma-4-12B-it` | Stage 2 VLM SMPO (Conditional) | `revcity-val` / frozen `test_public` | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | Merged Stage 1 start + `chosen_sft_ratio: 1.0`; promoted only if `val` improves |
 | `google/gemma-4-12B-it` | LOC Genre-Shift Challenge | `challenge_loc` | _pending_ | _pending_ | — | _pending_ | _pending_ | — | Out-of-distribution Public Domain panel |
-| `thinkingmachines/Inkling-2-Small` | Conditional Image Pilot | `revcity-val` | _conditional_ | _conditional_ | _conditional_ | _conditional_ | _conditional_ | Excluded (>24 GB MLX) | Frozen-vision Stage 1 SFT (Stage 2 SMPO only if expert-shard reload is proven) pending Dec 1 EP=8 memory & serving check |
+| `google/gemma-4-26B-A4B-it` | 1b Immediate Fallback MoE (`EP=8`, shared Gemma 4 stack) | `revcity-val` / frozen `test_public` | _conditional_ | _conditional_ | _conditional_ | _conditional_ | _conditional_ | _conditional_ (`~15 GiB` 4-bit MLX) | Activated if `12B` hits a capacity ceiling; reuses `run_gemma4_halo.sh` & Arrow caches |
+| `Qwen/Qwen3.6-35B-A3B` | 2 Planned Secondary (HF Track, `EP=8`, `aux_loss`) | `revcity-val` / frozen `test_public` | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ (`~20 GiB` 4-bit MLX) | Hugging Face track via `scripts/run_qwen36_halo.sh`; Stage 1 SFT → conditional SMPO |
+| `thinkingmachines/Inkling-2-Small` | Optional Cloud-Only Stretch (`EP=8`) | `revcity-val` | _stretch_ | _stretch_ | _stretch_ | _stretch_ | _stretch_ | Excluded (non-local `~343 GB`) | Cloud-only surplus-budget pilot (Stage 1 SFT unless expert-shard reload is proven) |
 
 ## Pre-Competition Colab Smoke Pilot (24 GB L4, 124 Train / 24 Val Pages)
 

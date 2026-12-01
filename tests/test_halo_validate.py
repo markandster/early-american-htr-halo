@@ -28,7 +28,7 @@ def test_tier1_validator_passes_repo_configs() -> None:
     repo_root = Path(__file__).resolve().parents[1]
     res = validate_yaml_configs_tier1(repo_root / "configs" / "halo", repo_root=repo_root)
     assert res["tier"] == 1
-    assert res["count"] == 11
+    assert res["count"] == 13
 
 
 def test_tier1_validator_rejects_yaml11_boolean_and_ep_all_linear(tmp_path: Path) -> None:
@@ -92,6 +92,17 @@ def test_tier1_validator_rejects_yaml11_boolean_and_ep_all_linear(tmp_path: Path
     )
     with pytest.raises(ValueError, match="pad_token"):
         validate_yaml_configs_tier1(bad_ink_dir, repo_root=tmp_path)
+
+    bad_qwen_dir = tmp_path / "bad_qwen"
+    bad_qwen_dir.mkdir()
+    (bad_qwen_dir / "run_custom_sft.yaml").write_text(
+        "model_name_or_path: Qwen/Qwen3.6-35B-A3B\nbf16: true\nexpert_parallel_size: 8\n"
+        "pad_token: '<|endoftext|>'\neos_token: '<|im_end|>'\nforce_chat_template: true\n"
+        "moe_balancing: bias_update\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="moe_balancing"):
+        validate_yaml_configs_tier1(bad_qwen_dir, repo_root=tmp_path)
 
 
 def test_tier2_validator_fails_closed_on_missing_repo_and_surfaces_mocked_errors(

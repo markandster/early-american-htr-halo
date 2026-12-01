@@ -105,7 +105,8 @@ def _validate_single_tier1(yaml_path: Path, repo_root: Path) -> dict[str, Any]:
     is_inkling2_small = is_inkling2 and (
         "small" in model_low or name_low.startswith("inkling2_small_") or cfg.get("frozen_quantized_experts") is True
     )
-    is_vlm = bool(cfg.get("images_field")) or "_vlm_smpo" in name_low or (is_smpo and (is_gemma4 or is_inkling2))
+    is_qwen36 = "qwen3.6" in model_low or "qwen36" in name_low or "qwen36" in tpl_low or "qwen36" in out_low
+    is_vlm = bool(cfg.get("images_field")) or "_vlm_smpo" in name_low or (is_smpo and (is_gemma4 or is_inkling2 or is_qwen36))
 
     if is_gemma4 and cfg.get("attn_implementation") != "sdpa":
         raise ValueError(f"{name}: Gemma 4 configs must set attn_implementation: sdpa (global_head_dim=512)")
@@ -130,6 +131,21 @@ def _validate_single_tier1(yaml_path: Path, repo_root: Path) -> dict[str, Any]:
         targets = cfg.get("lora_target_modules") or []
         if "o_proj.linear" not in targets:
             raise ValueError(f"{name}: Inkling-2-Small requires o_proj.linear alongside expert LoRA targets")
+
+    if is_qwen36:
+        if cfg.get("pad_token") != "<|endoftext|>":
+            raise ValueError(f"{name}: Qwen3.6 configs must set pad_token: '<|endoftext|>'")
+        if cfg.get("eos_token") != "<|im_end|>":
+            raise ValueError(f"{name}: Qwen3.6 configs must set eos_token: '<|im_end|>'")
+        if cfg.get("force_chat_template") is not True:
+            raise ValueError(f"{name}: Qwen3.6 configs must set force_chat_template: true")
+        if ep_size < 2:
+            raise ValueError(f"{name}: Qwen3.6-35B-A3B MoE configs require expert_parallel_size >= 2")
+        if cfg.get("moe_balancing") not in ("aux_loss", "bias_update_transient", "none"):
+            raise ValueError(
+                f"{name}: Qwen3.6 MoE forbids moe_balancing={cfg.get('moe_balancing')!r} "
+                "(use aux_loss, bias_update_transient, or none)"
+            )
 
     if is_smpo:
         if cfg.get("loss_type") != "smooth_lower_bound":

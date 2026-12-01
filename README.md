@@ -49,14 +49,16 @@ All splits enforce hard disjointness via `eahtr.hygiene.audit_split_disjointness
 
 ---
 
-## Target Apache-2.0 Base Models
+## Target Apache-2.0 Base Models (Local-First Sequence)
 
-| Priority | Model | Role & Architecture | Optional Local Quantized Target (`<= 24 GB` MLX) | HF Access / License |
+| Order | Model & Competition Track | Role & Architecture | Local Apple Silicon MLX Target (`36 GB`) | HF Access / License |
 |---|---|---|---|---|
-| **Primary (1)** | `google/gemma-4-12B-it` | 12B dense unified VLM (`gemma4_unified`, `1120` soft tokens; Stage 1 SFT → conditional Stage 2 SMPO) | 8-bit MLX (`<= 12.5 GiB`) | Ungated / Apache-2.0 (`rev 43c9d014b231`) |
-| **Conditional Pilot (2)** | `thinkingmachines/Inkling-2-Small` | 48L × 384E NVFP4/MXFP8 MoE VLM (frozen-vision image-conditioned pilot post-Dec 1, `EP=8`) | Excluded from 24 GB MLX gate | Ungated / Apache-2.0 (`rev 885d78bfca61`) |
+| **1 (Primary)** | `google/gemma-4-12B-it` (*DeepMind*) | 12B dense unified VLM (`gemma4_unified`, `1120` soft tokens; Stage 1 SFT → conditional Stage 2 SMPO) | **Yes** — 8-bit MLX (`<= 12.5 GiB`) | Ungated / Apache-2.0 (`rev 43c9d014b231`) |
+| **1b (Immediate Fallback — Shared Gemma 4 Framework)** | `google/gemma-4-26B-A4B-it` (*DeepMind*) | 26B-A4B MoE VLM (`EP=8`; shares `run_gemma4_halo.sh`, `1120` staging, `gemma4_htr_nothink.jinja`, and Gemma 4 Arrow caches if `12B` hits a capacity ceiling) | **Yes** — 4-bit MLX (`~15 GiB`) | Ungated / Apache-2.0 (`rev 4d7ae4984b7d`) |
+| **2 (Planned Secondary Local-First)** | `Qwen/Qwen3.6-35B-A3B` (*Hugging Face*) | 35B-A3B MoE VLM (`qwen3_5_moe`, `EP=8`, `aux_loss`; Stage 1 SFT → conditional Stage 2 SMPO via `run_qwen36_halo.sh`) | **Yes** — 4-bit MLX (`~20 GiB`) | Ungated / Apache-2.0 |
+| **Optional Stretches (Scale / Cloud-Only)** | `google/gemma-4-31B-it` (*DeepMind*) · `thinkingmachines/Inkling-2-Small` (*Thinking Machines*) | Dense `31B` FSDP fallback (`run_gemma4_halo.sh`); `Inkling-2-Small` (`~343 GB` NVFP4/MXFP8, `EP=8`, cloud-only non-local stretch) | `Inkling-2-Small` excluded (non-local `~343 GB`) | Ungated / Apache-2.0 |
 
-See [docs/TRAINING_PLAN.md](docs/TRAINING_PLAN.md) for the full competition training plan, chat-template parity rules (`gemma4_htr_nothink.jinja`, `inkling2_htr_nothink.jinja`), Stage 1 SFT → Stage 2 VLM SMPO pipeline (`chosen_sft_ratio: 1.0`), and MLX gate.
+See [docs/TRAINING_PLAN.md](docs/TRAINING_PLAN.md) for the full competition training plan, chat-template parity rules (`gemma4_htr_nothink.jinja`, `qwen36_htr_nothink.jinja`, `inkling2_htr_nothink.jinja`), Stage 1 SFT → Stage 2 VLM SMPO pipeline (`chosen_sft_ratio: 1.0`), and MLX gate.
 
 ---
 
@@ -89,7 +91,8 @@ See [docs/TRAINING_PLAN.md](docs/TRAINING_PLAN.md) for the full competition trai
 │   ├── export_halo_datasets.py   # Post-expansion VLM Arrow DatasetDict exporter (--sham supported)
 │   ├── run_halo_smoke.sh         # Clean-room Python 3.12 1x GPU SFT + merge + continuity + SMPO smoke
 │   ├── run_gemma4_halo.sh        # Canonical Gemma 4 12B/26B-A4B/31B Halo launcher & export/verify
-│   ├── run_inkling2_halo.sh      # Conditional Inkling-2-Small EP=8 pilot launcher & adapter export
+│   ├── run_qwen36_halo.sh        # Planned secondary Hugging Face track Qwen3.6-35B-A3B EP=8 launcher
+│   ├── run_inkling2_halo.sh      # Optional cloud-only Inkling-2-Small EP=8 stretch launcher
 │   ├── merge_and_eval_halo.py    # Halo adapter merge & frozen single-run val/test evaluator
 │   ├── eval_vllm_server.py       # Serving client for Halo vLLM LoRA adapter evaluation & image-swap
 │   ├── analyze_eval_predictions.py # Diagnostic CLI for line-break drift & loop/cap failure buckets
@@ -151,7 +154,7 @@ python -m eahtr.rewards --input rollouts.jsonl --output scored_rollouts.jsonl
 
 [![Open In Colab (Pilot)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/markandster/early-american-htr-halo/blob/main/notebooks/colab_competition_pretrain_sft.ipynb) [![Open In Colab (Halo Smoke)](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/markandster/early-american-htr-halo/blob/main/notebooks/colab_halo_smoke.ipynb)
 
-All active base checkpoints (`google/gemma-4-12B-it` and `thinkingmachines/Inkling-2-Small`) are **ungated**; `HF_TOKEN` in Colab Secrets is only required when `PUBLISH_TO_HF_DATASET = True`. Both [colab_competition_pretrain_sft.ipynb](notebooks/colab_competition_pretrain_sft.ipynb) and [colab_halo_smoke.ipynb](notebooks/colab_halo_smoke.ipynb) enforce competition-cleared data, `val`-only dev evaluation, and full-resolution vision processing. `scripts/run_halo_smoke.sh` also runs standalone on any 1× CUDA Linux host (`>= 24 GB` VRAM, driver `>= 560.28`, e.g., Colab, Modal, RunPod, or AWS).
+All target base checkpoints (`google/gemma-4-12B-it`, `google/gemma-4-26B-A4B-it`, `Qwen/Qwen3.6-35B-A3B`, and `thinkingmachines/Inkling-2-Small`) are **ungated**; `HF_TOKEN` in Colab Secrets is only required when `PUBLISH_TO_HF_DATASET = True`. Both [colab_competition_pretrain_sft.ipynb](notebooks/colab_competition_pretrain_sft.ipynb) and [colab_halo_smoke.ipynb](notebooks/colab_halo_smoke.ipynb) enforce competition-cleared data, `val`-only dev evaluation, and full-resolution vision processing. `scripts/run_halo_smoke.sh` also runs standalone on any 1× CUDA Linux host (`>= 24 GB` VRAM, driver `>= 560.28`, e.g., Colab, Modal, RunPod, or AWS).
 
 ---
 

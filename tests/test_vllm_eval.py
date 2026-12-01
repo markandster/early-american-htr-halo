@@ -333,20 +333,25 @@ def test_halo_launcher_ep_parity_and_fresh_dir_guards(tmp_path: Path) -> None:
     non_empty_out.mkdir()
     (non_empty_out / "checkpoint-99").mkdir()
 
-    # Non-empty ADAPTER_DIR without RESUME=1 fails fast on both launchers
-    for script_name, extra in (("run_gemma4_halo.sh", {"MODEL_SIZE": "26b_a4b", "NUM_GPUS": "8"}), ("run_inkling2_halo.sh", {"NUM_GPUS": "8"})):
+    # Non-empty ADAPTER_DIR without RESUME=1 fails fast on all launchers
+    for script_name, extra in (
+        ("run_gemma4_halo.sh", {"MODEL_SIZE": "26b_a4b", "NUM_GPUS": "8"}),
+        ("run_qwen36_halo.sh", {"NUM_GPUS": "8"}),
+        ("run_inkling2_halo.sh", {"NUM_GPUS": "8"}),
+    ):
         env = {**os.environ, "DATASET_DIR": str(ds_dir), "ADAPTER_DIR": str(non_empty_out), **extra}
         res = subprocess.run(["bash", str(repo_root / "scripts" / script_name)], env=env, capture_output=True, text=True)
         assert res.returncode != 0 and "non-empty" in res.stderr
 
-    # Stage 2 SMPO without explicit SFT_MERGED_DIR/config.json fails fast on Gemma launcher
-    res_smpo_g4 = subprocess.run(
-        ["bash", str(repo_root / "scripts" / "run_gemma4_halo.sh")],
-        env={**os.environ, "STAGE": "smpo", "MODEL_SIZE": "12b", "DATASET_DIR": str(ds_dir)},
-        capture_output=True,
-        text=True,
-    )
-    assert res_smpo_g4.returncode != 0 and "SFT_MERGED_DIR" in res_smpo_g4.stderr
+    # Stage 2 SMPO without explicit SFT_MERGED_DIR/config.json fails fast on Gemma and Qwen3.6 launchers
+    for script_name, extra in (("run_gemma4_halo.sh", {"MODEL_SIZE": "12b"}), ("run_qwen36_halo.sh", {})):
+        res_smpo = subprocess.run(
+            ["bash", str(repo_root / "scripts" / script_name)],
+            env={**os.environ, "STAGE": "smpo", "DATASET_DIR": str(ds_dir), **extra},
+            capture_output=True,
+            text=True,
+        )
+        assert res_smpo.returncode != 0 and "SFT_MERGED_DIR" in res_smpo.stderr
 
     # Inkling STAGE=smpo without ALLOW_BASE_SMPO=1 fails fast
     res_smpo_ink = subprocess.run(
@@ -365,8 +370,12 @@ def test_halo_launcher_ep_parity_and_fresh_dir_guards(tmp_path: Path) -> None:
     res_eng = subprocess.run(["bash", str(repo_root / "scripts" / "run_inkling2_halo.sh")], env=env_eng, capture_output=True, text=True)
     assert res_eng.returncode != 0 and "already exists" in res_eng.stderr
 
-    # EP=4 on NUM_GPUS=8 fails closed on both launchers before touching Halo or weights
-    for script_name, extra in (("run_gemma4_halo.sh", {"MODEL_SIZE": "26b_a4b"}), ("run_inkling2_halo.sh", {})):
+    # EP=4 on NUM_GPUS=8 fails closed on all launchers before touching Halo or weights
+    for script_name, extra in (
+        ("run_gemma4_halo.sh", {"MODEL_SIZE": "26b_a4b"}),
+        ("run_qwen36_halo.sh", {}),
+        ("run_inkling2_halo.sh", {}),
+    ):
         fresh_dir = tmp_path / f"ep_{script_name}"
         fresh_eng = tmp_path / f"eng_{script_name}"
         res_ep = subprocess.run(

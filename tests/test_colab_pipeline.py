@@ -249,6 +249,8 @@ def test_halo_yaml_configs_match_schema_and_ink2_rules() -> None:
         "gemma4_26b_a4b_vlm_smpo.yaml",
         "gemma4_31b_sft.yaml",
         "gemma4_31b_vlm_smpo.yaml",
+        "qwen36_35b_a3b_sft.yaml",
+        "qwen36_35b_a3b_vlm_smpo.yaml",
         "inkling2_small_sft.yaml",
         "inkling2_small_vlm_smpo.yaml",
         "archival_grpo_offline.yaml",
@@ -296,6 +298,7 @@ def test_halo_yaml_configs_match_schema_and_ink2_rules() -> None:
         "gemma4_12b_vlm_smpo.yaml",
         "gemma4_26b_a4b_vlm_smpo.yaml",
         "gemma4_31b_vlm_smpo.yaml",
+        "qwen36_35b_a3b_vlm_smpo.yaml",
         "inkling2_small_vlm_smpo.yaml",
     ):
         cfg = loaded[name]
@@ -322,6 +325,14 @@ def test_halo_yaml_configs_match_schema_and_ink2_rules() -> None:
         assert loaded[name]["lora_r"] % 8 == 0
         assert "o_proj.linear" in loaded[name]["lora_target_modules"]
 
+    for name in ("qwen36_35b_a3b_sft.yaml", "qwen36_35b_a3b_vlm_smpo.yaml"):
+        assert loaded[name]["expert_parallel_size"] == 8
+        assert loaded[name]["moe_balancing"] == "aux_loss"
+        assert loaded[name]["pad_token"] == "<|endoftext|>"
+        assert loaded[name]["eos_token"] == "<|im_end|>"
+        assert loaded[name]["force_chat_template"] is True
+        assert loaded[name]["use_peft"] is False
+
 
 def test_halo_jinja_templates_satisfy_smpo_and_inference_prefix_invariant() -> None:
     tpl_dir = Path(__file__).resolve().parents[1] / "configs" / "halo" / "templates"
@@ -347,6 +358,16 @@ def test_halo_jinja_templates_satisfy_smpo_and_inference_prefix_invariant() -> N
     assert ink_full.startswith(ink_prompt_open)
     assert "Thinking effort level: 0<" in ink_prompt_open
     assert "Thinking effort level: 0.9" not in ink_prompt_open
+
+    qwen_tpl = env.from_string((tpl_dir / "qwen36_htr_nothink.jinja").read_text(encoding="utf-8"))
+    qwen_prompt_closed = qwen_tpl.render(messages=prompt_msgs, add_generation_prompt=False)
+    qwen_prompt_open = qwen_tpl.render(messages=prompt_msgs, add_generation_prompt=True)
+    qwen_prompt_think = qwen_tpl.render(messages=prompt_msgs, add_generation_prompt=True, enable_thinking=True)
+    qwen_full = qwen_tpl.render(messages=prompt_msgs + completion_msgs, add_generation_prompt=False)
+    assert qwen_full.startswith(qwen_prompt_closed)
+    assert qwen_full.startswith(qwen_prompt_open)
+    assert "<|im_start|>assistant\n<think>\n\n</think>\n\n" in qwen_prompt_open
+    assert qwen_prompt_think.endswith("<|im_start|>assistant\n<think>\n")
 
 
 def test_colab_completion_only_logits_and_oom_cleanup() -> None:
