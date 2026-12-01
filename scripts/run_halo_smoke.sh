@@ -6,7 +6,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HALO_DIR="${HALO_DIR:-/tmp/halo}"
-HALO_COMMIT="${HALO_COMMIT:-997dac3cc99640e6c445fae631d1f864a74b6a01}"
+HALO_COMMIT="${HALO_COMMIT:-14a6ce3199ce22005bd683e8f60c67391637b4bc}"
 GEMMA4_12B_REV="${GEMMA4_12B_REV:-43c9d014b231}"
 SMOKE_VENV="${SMOKE_VENV:-/tmp/halo-gpu-smoke-venv}"
 WORK_DIR="${WORK_DIR:-/tmp/eahtr_halo_smoke}"

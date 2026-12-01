@@ -21,7 +21,7 @@ dataset:
   - data/scored_offline_grpo_rollouts.jsonl
 
 # --- Offline GRPO hyperparameters ---
-loss_type: bnpo
+loss_type: dapo
 initial_min_log_prob: -0.5
 use_chunked_grpo_logprobs: true  # required for Inkling 2's 201k vocabulary
 

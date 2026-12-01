@@ -104,6 +104,15 @@ def test_tier1_validator_rejects_yaml11_boolean_and_ep_all_linear(tmp_path: Path
     with pytest.raises(ValueError, match="moe_balancing"):
         validate_yaml_configs_tier1(bad_qwen_dir, repo_root=tmp_path)
 
+    bad_off_grpo_dir = tmp_path / "bad_off_grpo"
+    bad_off_grpo_dir.mkdir()
+    (bad_off_grpo_dir / "custom_offline_grpo.yaml").write_text(
+        "model_name_or_path: google/gemma-4-12B-it\nbf16: true\nattn_implementation: sdpa\nloss_type: bnpo\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="bnpo"):
+        validate_yaml_configs_tier1(bad_off_grpo_dir, repo_root=tmp_path)
+
 
 def test_tier2_validator_fails_closed_on_missing_repo_and_surfaces_mocked_errors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

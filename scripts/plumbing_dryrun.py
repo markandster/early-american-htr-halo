@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 HALO_URL = "https://github.com/whitecircle/halo.git"
-HALO_COMMIT = "997dac3cc99640e6c445fae631d1f864a74b6a01"
+HALO_COMMIT = "14a6ce3199ce22005bd683e8f60c67391637b4bc"
 GEMMA_REV = "43c9d014b231"
 _PREP_CODE = """
 import json

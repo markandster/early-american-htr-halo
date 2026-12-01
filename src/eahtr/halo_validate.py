@@ -164,6 +164,10 @@ def _validate_single_tier1(yaml_path: Path, repo_root: Path) -> dict[str, Any]:
         if float(cfg.get("chosen_sft_ratio", 0.0)) != 1.0:
             raise ValueError(f"{name}: SMPO requires chosen_sft_ratio: 1.0")
 
+    if "offline_grpo" in name_low or "_grpo_offline" in name_low:
+        if cfg.get("loss_type") == "bnpo":
+            raise ValueError(f"{name}: Offline GRPO forbids loss_type: bnpo in Halo 1.3.0+; use dapo")
+
     if name == "archival_grpo_online.yaml" or "rewards" in cfg:
         if "gradient_checkpointing_kwargs" in cfg and cfg.get("gradient_checkpointing") is not True:
             raise ValueError(f"{name}: gradient_checkpointing_kwargs requires gradient_checkpointing: true")
