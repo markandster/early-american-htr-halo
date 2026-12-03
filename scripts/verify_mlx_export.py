@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Verify merged HF or converted MLX VLM output directories retain 1120 tokens and non-thinking template."""
+"""Verify merged HF or converted MLX VLM output directories retain 1120 tokens and non-thinking template.
+
+Note on mlx-vlm 0.8.1 runtime loading: ``mlx_vlm.load()`` calls ``load_image_processor()``,
+which instantiates ``Gemma4UnifiedImageProcessor()`` without ``config`` and overwrites
+``processor.image_processor``, silently resetting ``max_soft_tokens`` from 1120 back to 280.
+Always call ``eahtr.halo_export.guard_mlx_gemma4_image_processor(processor, model_dir)`` after
+``mlx_vlm.load()`` so runtime inference retains 1120 soft tokens from ``processor_config.json``.
+"""
 
 from __future__ import annotations
 

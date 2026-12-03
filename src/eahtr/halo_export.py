@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from .halo_export_verify import verify_exported_vlm_dir
+from .halo_export_verify import guard_mlx_gemma4_image_processor, verify_exported_vlm_dir
 from .halo_smoke import DEFAULT_SMOKE_PROMPT, filter_vlm_rows_post_expansion
 from .hygiene import audit_split_disjointness
 from .vision_budget import compute_target_grid_dimensions, encode_image_for_vlm, inspect_pillow_runtime
@@ -381,5 +381,6 @@ def export_halo_vlm_preference_dataset(
 __all__ = [
     "export_halo_vlm_preference_dataset",
     "export_halo_vlm_sft_dataset",
+    "guard_mlx_gemma4_image_processor",
     "verify_exported_vlm_dir",
 ]

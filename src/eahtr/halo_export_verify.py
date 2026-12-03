@@ -155,3 +155,59 @@ def verify_exported_vlm_dir(
                 checked_fields["reference_image_parity"] = True
 
     return checked_fields
+
+
+def guard_mlx_gemma4_image_processor(
+    processor: Any,
+    model_dir: Path,
+    *,
+    expected_soft_tokens: int = 1120,
+) -> dict[str, Any]:
+    """Repair mlx-vlm 0.8.1 load_image_processor() 280-token reset from processor_config.json."""
+    proc_path = Path(model_dir) / "processor_config.json"
+    if not proc_path.is_file():
+        raise FileNotFoundError(f"Missing required {proc_path} for MLX Gemma 4 image_processor guard")
+
+    cfg_data = json.loads(proc_path.read_text(encoding="utf-8"))
+    ip_cfg = cfg_data.get("image_processor")
+    if not isinstance(ip_cfg, dict) or ip_cfg.get("max_soft_tokens") != expected_soft_tokens:
+        actual_cfg = ip_cfg.get("max_soft_tokens") if isinstance(ip_cfg, dict) else None
+        raise ValueError(
+            f"{proc_path}: image_processor.max_soft_tokens={actual_cfg} != expected {expected_soft_tokens}"
+        )
+
+    ip = getattr(processor, "image_processor", None)
+    if ip is None:
+        raise ValueError("Loaded MLX processor has no image_processor attribute")
+
+    before_tokens = getattr(ip, "max_soft_tokens", None)
+    was_reset = before_tokens != expected_soft_tokens
+    if was_reset:
+        init_kwargs = {k: v for k, v in ip_cfg.items() if k != "image_processor_type"}
+        ip_cls = type(ip)
+        try:
+            reloaded = ip_cls(**init_kwargs)
+        except TypeError:
+            import inspect
+
+            sig_params = inspect.signature(ip_cls.__init__).parameters
+            if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig_params.values()):
+                reloaded = ip_cls(**init_kwargs)
+            else:
+                filtered = {k: v for k, v in init_kwargs.items() if k in sig_params}
+                reloaded = ip_cls(**filtered)
+        processor.image_processor = reloaded
+        if hasattr(processor, "image_seq_length"):
+            processor.image_seq_length = expected_soft_tokens
+
+    after_tokens = getattr(getattr(processor, "image_processor", None), "max_soft_tokens", None)
+    if after_tokens != expected_soft_tokens:
+        raise ValueError(
+            f"MLX processor.image_processor.max_soft_tokens={after_tokens} != expected {expected_soft_tokens}"
+        )
+    return {
+        "was_reset": was_reset,
+        "before_soft_tokens": before_tokens,
+        "after_soft_tokens": after_tokens,
+        "reloaded": was_reset,
+    }
