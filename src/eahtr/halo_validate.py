@@ -191,13 +191,14 @@ def validate_yaml_configs_tier1(config_dir: Path, repo_root: Path | None = None)
 
 
 def _trainer_spec_for_config(name: str) -> str:
-    if name.endswith("_sft.yaml"):
+    low = name.lower()
+    if low.endswith("_sft.yaml") or "_sft_" in low:
         return "sft"
-    if "_vlm_smpo" in name or name.endswith("_smpo.yaml"):
+    if "_vlm_smpo" in low or low.endswith("_smpo.yaml"):
         return "smpo"
-    if "offline_grpo" in name or "_grpo_offline" in name:
+    if "offline_grpo" in low or "_grpo_offline" in low:
         return "grpo_offline"
-    if "_grpo_online" in name:
+    if "_grpo_online" in low:
         return "grpo_online"
     raise ValueError(f"Unrecognized Halo trainer family for config {name!r}")
 

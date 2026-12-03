@@ -21,7 +21,11 @@ from eahtr.halo_smoke import (
     verify_train_sample_image_tokens,
     write_halo_smoke_notebook,
 )
-from eahtr.halo_validate import validate_yaml_configs_tier1, validate_yaml_configs_tier2
+from eahtr.halo_validate import (
+    _trainer_spec_for_config,
+    validate_yaml_configs_tier1,
+    validate_yaml_configs_tier2,
+)
 
 
 def test_tier1_validator_passes_repo_configs() -> None:
@@ -29,6 +33,26 @@ def test_tier1_validator_passes_repo_configs() -> None:
     res = validate_yaml_configs_tier1(repo_root / "configs" / "halo", repo_root=repo_root)
     assert res["tier"] == 1
     assert res["count"] == 13
+
+
+def test_trainer_spec_and_cont15_colab_config_tier1(tmp_path: Path) -> None:
+    assert _trainer_spec_for_config("gemma4_12b_sft_cont15.yaml") == "sft"
+    assert _trainer_spec_for_config("GEMMA4_12B_SFT_CONT15.YAML") == "sft"
+
+    repo_root = Path(__file__).resolve().parents[1]
+    src_cfg = repo_root / "configs" / "halo_colab" / "gemma4_12b_sft_cont15.yaml"
+    cfg_text = src_cfg.read_text(encoding="utf-8").replace(
+        "/content/early-american-htr-halo/configs/halo/templates/gemma4_htr_nothink.jinja",
+        "configs/halo/templates/gemma4_htr_nothink.jinja",
+    )
+    staged_dir = tmp_path / "halo_colab"
+    staged_dir.mkdir()
+    (staged_dir / "gemma4_12b_sft_cont15.yaml").write_text(cfg_text, encoding="utf-8")
+
+    res = validate_yaml_configs_tier1(staged_dir, repo_root=repo_root)
+    assert res["tier"] == 1
+    assert res["validated_files"] == ["gemma4_12b_sft_cont15.yaml"]
+    assert res["count"] == 1
 
 
 def test_tier1_validator_rejects_yaml11_boolean_and_ep_all_linear(tmp_path: Path) -> None:
