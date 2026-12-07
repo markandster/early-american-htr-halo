@@ -81,6 +81,13 @@ def test_non_train_split_and_missing_fields_are_refused() -> None:
         select_oneshot_exemplar([_train("t1", 100)], EVAL, record_id="nope")
     with pytest.raises(ValueError, match="empty"):
         select_oneshot_exemplar([], EVAL)
+    # A row with no split has not been through the train/eval split audit.
+    unsplit = _train("unsplit", 100)
+    del unsplit["split"]
+    with pytest.raises(ValueError, match="not 'train'"):
+        select_oneshot_exemplar([unsplit], EVAL, record_id="unsplit")
+    with pytest.raises(ValueError, match="No eligible"):
+        select_oneshot_exemplar([unsplit], EVAL)
 
 
 def test_explicit_record_id_skips_length_window() -> None:
@@ -106,7 +113,8 @@ def test_provenance_hashes_text_and_image(tmp_path: Path) -> None:
     assert prov["word_count"] == 3
     assert prov["image_sha256"] == hashlib.sha256(b"pixels").hexdigest()
     assert prov["text_sha256"] == hashlib.sha256(_words(3).encode("utf-8")).hexdigest()
-    assert exemplar_provenance(_train("t2", 3))["image_sha256"] is None
+    with pytest.raises(FileNotFoundError, match="t2"):
+        exemplar_provenance(_train("t2", 3, image_path=str(tmp_path / "t2.jpg")))
 
 
 def _load_cli(monkeypatch: pytest.MonkeyPatch, seen: dict[str, Any]) -> Any:
@@ -303,3 +311,21 @@ def test_cli_refuses_leaky_exemplar_and_orphan_record_id(tmp_path: Path, monkeyp
     monkeypatch.setattr(sys, "argv", _argv(eval_jsonl, out_json, "--model-family", "inkling2", "--oneshot-exemplar-jsonl", str(train_jsonl)))
     assert mod.main() == 2
     assert "only with --model-family gemma4" in capsys.readouterr().err
+
+
+def test_cli_missing_exemplar_image_fails_before_model_load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    mod = _load_cli(monkeypatch, {})
+    loaded: list[str] = []
+    monkeypatch.setattr(
+        sys.modules["transformers"].AutoModelForImageTextToText,
+        "from_pretrained",
+        classmethod(lambda cls, *a, **kw: loaded.append("model") or cls()),
+    )
+    eval_jsonl, train_jsonl = _write_manifests(tmp_path)
+    (tmp_path / "t1.png").unlink()
+    out_json = tmp_path / "out.json"
+    monkeypatch.setattr(sys, "argv", _argv(eval_jsonl, out_json, "--oneshot-exemplar-jsonl", str(train_jsonl)))
+    assert mod.main() == 2
+    assert "t1.png" in capsys.readouterr().err
+    assert loaded == []
+    assert not out_json.exists()

@@ -116,9 +116,11 @@ def main() -> int:
             eval_ids = [str(r["record_id"]).strip() for r in rows]
             base_map = load_baseline_cer_map(args.baseline_predictions, eval_ids)
         exemplar = None
+        exemplar_prov = None
         if args.oneshot_exemplar_jsonl is not None:
             exemplar_rows = load_eval_manifest(args.oneshot_exemplar_jsonl, image_root=args.image_root)
             exemplar = select_oneshot_exemplar(exemplar_rows, rows, record_id=args.oneshot_record_id)
+            exemplar_prov = exemplar_provenance(exemplar)  # fails here, before the model loads
     except (FileNotFoundError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -228,7 +230,7 @@ def main() -> int:
         "oneshot_exemplar_jsonl": str(args.oneshot_exemplar_jsonl) if exemplar is not None else None,
     }
     scores["prompt_mode"] = "one_shot" if exemplar is not None else "zero_shot"
-    scores["oneshot_exemplar"] = exemplar_provenance(exemplar) if exemplar is not None else None
+    scores["oneshot_exemplar"] = exemplar_prov
     for pred, raw_pred in zip(preds, raw_predictions):
         pred["loop_guard_outcome"] = raw_pred.get("loop_guard_outcome")
         pred["terminated_with_eos"] = raw_pred.get("terminated_with_eos")

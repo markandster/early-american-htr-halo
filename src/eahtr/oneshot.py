@@ -56,9 +56,10 @@ def select_oneshot_exemplar(
         raise ValueError("One-shot exemplar manifest is empty")
 
     def refusal(row: Mapping[str, Any], *, check_length: bool) -> str | None:
+        # Only rows labelled train have passed the train/eval split audit (image hashes, n-grams).
         split = _key(row, "split").lower()
-        if split and split != "train":
-            return f"split={split!r} is not 'train'"
+        if split != "train":
+            return f"split={split or None!r} is not 'train'"
         if not _key(row, "text"):
             return "has no reference text"
         if not _key(row, "image_path"):
@@ -105,10 +106,17 @@ def build_transcription_messages(prompt: str, exemplar_text: str | None = None) 
 
 
 def exemplar_provenance(row: Mapping[str, Any]) -> dict[str, Any]:
-    """Record exactly which exemplar was shown, for the eval JSON."""
+    """Identify the exemplar shown, for the eval JSON.
+
+    Returns its ids, word count, and SHA-256 of its reference text and image bytes.
+    Raises ``FileNotFoundError`` when the exemplar image is missing, so an eval can never
+    report a one-shot run whose example image was not actually available.
+    """
     text = str(row.get("text") or "")
     img = Path(_key(row, "image_path"))
-    image_sha = hashlib.sha256(img.read_bytes()).hexdigest() if img.is_file() else None
+    if not img.is_file():
+        raise FileNotFoundError(f"One-shot exemplar image not found: {img}")
+    image_sha = hashlib.sha256(img.read_bytes()).hexdigest()
     return {
         "record_id": _key(row, "record_id"),
         "document_id": _key(row, "document_id") or None,
