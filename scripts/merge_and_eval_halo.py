@@ -4,6 +4,10 @@
 Includes optional purely causal inference-time loop guard (`--loop-guard`), true EOS/EOT
 termination tracking, char-level insertion/deletion decomposition, cross-document length-matched
 swap control (`--swap-mode cross_doc`), and raw base-model flag (`--allow-raw-base-model`).
+
+`--oneshot-exemplar-jsonl` (normally train.jsonl) adds one worked train page and its reference
+transcription before every eval page. With `--allow-raw-base-model --loop-guard --loop-guard-retry`
+this is the "best base" arm a fine-tuned checkpoint must beat, not just the zero-shot base.
 """
 
 from __future__ import annotations
@@ -32,11 +36,12 @@ from eahtr.loop_guard import (
     detect_suffix_token_loop,
     resolve_stop_ids,
 )
+from eahtr.oneshot import build_transcription_messages, exemplar_provenance, select_oneshot_exemplar
 
 
-def _apply_chat_prompt(proc: Any, *, model_family: str) -> str:
-    """Build single-page diplomatic transcription prompt, forcing thinking off on Gemma 4."""
-    msgs = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": DIPLOMATIC_PROMPT}]}]
+def _apply_chat_prompt(proc: Any, *, model_family: str, exemplar_text: str | None = None) -> str:
+    """Build the diplomatic transcription prompt (optionally one-shot), forcing thinking off on Gemma 4."""
+    msgs = build_transcription_messages(DIPLOMATIC_PROMPT, exemplar_text)
     if model_family == "gemma4":
         try:
             return str(
@@ -79,7 +84,25 @@ def main() -> int:
     parser.add_argument("--swap-mode", choices=("cyclic", "cross_doc"), default="cyclic", help="Swap pairing strategy when --swap-images is set")
     parser.add_argument("--dual-convention", action="store_true", help="Also report raw_strict_cer_pct against row['raw_text']")
     parser.add_argument("--model-family", choices=("gemma4", "inkling2"), default="gemma4")
+    parser.add_argument(
+        "--oneshot-exemplar-jsonl",
+        type=Path,
+        default=None,
+        help="Train manifest supplying one worked example shown before every eval page (best-base arm)",
+    )
+    parser.add_argument(
+        "--oneshot-record-id",
+        default=None,
+        help="Exemplar record_id; default picks the median-length eligible train page deterministically",
+    )
     args = parser.parse_args()
+    if args.oneshot_record_id is not None and args.oneshot_exemplar_jsonl is None:
+        print("--oneshot-record-id requires --oneshot-exemplar-jsonl", file=sys.stderr)
+        return 2
+    if args.oneshot_exemplar_jsonl is not None and args.model_family != "gemma4":
+        # Two-image prompt layout is verified only against the Gemma 4 chat template and processor.
+        print("--oneshot-exemplar-jsonl is supported only with --model-family gemma4", file=sys.stderr)
+        return 2
 
     try:
         rows = load_eval_manifest(
@@ -92,6 +115,10 @@ def main() -> int:
         if args.baseline_predictions is not None:
             eval_ids = [str(r["record_id"]).strip() for r in rows]
             base_map = load_baseline_cer_map(args.baseline_predictions, eval_ids)
+        exemplar = None
+        if args.oneshot_exemplar_jsonl is not None:
+            exemplar_rows = load_eval_manifest(args.oneshot_exemplar_jsonl, image_root=args.image_root)
+            exemplar = select_oneshot_exemplar(exemplar_rows, rows, record_id=args.oneshot_record_id)
     except (FileNotFoundError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -127,6 +154,13 @@ def main() -> int:
         else [(idx + 1) % max(1, len(rows)) for idx in range(len(rows))]
     )
 
+    exemplar_text: str | None = None
+    exemplar_im = None
+    if exemplar is not None:
+        exemplar_text = str(exemplar["text"])
+        with Image.open(exemplar["image_path"]) as ex_raw:
+            exemplar_im = ex_raw.convert("RGB")  # PIL returns a loaded copy, safe after close
+
     raw_predictions: list[dict[str, Any]] = []
     cap = int(args.max_new_tokens)
     for idx, row in enumerate(rows):
@@ -135,8 +169,10 @@ def main() -> int:
         rgb_im = None
         try:
             rgb_im = raw_im.convert("RGB")
-            prompt = _apply_chat_prompt(proc, model_family=args.model_family)
-            inputs = proc(text=[prompt], images=[rgb_im], return_tensors="pt").to(model.device)
+            prompt = _apply_chat_prompt(proc, model_family=args.model_family, exemplar_text=exemplar_text)
+            # One sample per call: the exemplar image fills the first placeholder, the eval page the second.
+            images: list[Any] = [[exemplar_im, rgb_im]] if exemplar_im is not None else [rgb_im]
+            inputs = proc(text=[prompt], images=images, return_tensors="pt").to(model.device)
         finally:
             if rgb_im is not None and rgb_im is not raw_im and hasattr(rgb_im, "close"):
                 rgb_im.close()
@@ -189,7 +225,10 @@ def main() -> int:
         "loop_guard_retry": bool(args.loop_guard and args.loop_guard_retry),
         "swap_mode": args.swap_mode if args.swap_images else None,
         "record_ids_sha256": rec_digest,
+        "oneshot_exemplar_jsonl": str(args.oneshot_exemplar_jsonl) if exemplar is not None else None,
     }
+    scores["prompt_mode"] = "one_shot" if exemplar is not None else "zero_shot"
+    scores["oneshot_exemplar"] = exemplar_provenance(exemplar) if exemplar is not None else None
     for pred, raw_pred in zip(preds, raw_predictions):
         pred["loop_guard_outcome"] = raw_pred.get("loop_guard_outcome")
         pred["terminated_with_eos"] = raw_pred.get("terminated_with_eos")

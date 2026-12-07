@@ -214,6 +214,21 @@ python scripts/merge_and_eval_halo.py \
   --out-json results/val_zeroshot.json \
   --dual-convention
 
+# 0b. Best-base baseline: the same base checkpoint with the loop guard plus one worked train page
+#     (median-length eligible page, disjoint from val by record, document, writer and image; recorded
+#     in scores.oneshot_exemplar). A tuned checkpoint is credited only for what it adds beyond this.
+#     Repeat post-freeze on test_public.jsonl with --allow-frozen-test for results/test_bestbase.json.
+python scripts/merge_and_eval_halo.py \
+  --model-dir checkpoints/gemma4-12b-highres-1120 \
+  --eval-jsonl data/revcity/manifests/val.jsonl \
+  --oneshot-exemplar-jsonl data/revcity/manifests/train.jsonl \
+  --loop-guard --loop-guard-retry \
+  --out-json results/val_bestbase.json \
+  --dual-convention
+
+# 1b. Paired CI of the tuned checkpoint against best base: rerun step 1 with
+#     --baseline-predictions results/val_bestbase.json --out-json results/val_sft_vs_bestbase.json
+
 # 1. Stage 1 validation score (dual-convention + newline/order metrics + clustered bootstrap CI)
 python scripts/merge_and_eval_halo.py \
   --model-dir checkpoints/gemma4-12b-eahtr-sft-merged \
