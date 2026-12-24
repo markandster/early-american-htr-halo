@@ -1,7 +1,7 @@
-# Early American Handwritten Text Recognition via Structured Multi-Objective Post-Training: Pre-Competition Engineering, Tooling Architecture, and Execution Plan
+# Early American Handwritten Text Recognition via Structured Multi-Objective Post-Training: Engineering, Tooling Architecture, and Execution Plan
 
 **Project Repository:** `early-american-htr-halo` (Apache-2.0)  
-**Competition Window:** December 1–10 (Re-run & Judging: December 11–17; Winners Announced: December 18)  
+**Status Date:** December 1, 2026 (written before the full training runs)
 
 ---
 
@@ -9,11 +9,11 @@
 
 Transcribing 18th-century American manuscripts requires strict **diplomatic fidelity**: models must preserve original spelling, abbreviations, punctuation, and physical line breaks without silent editorial modernization, hallucinated bracketed markup, or runaway repetition loops. Off-the-shelf vision-language models (VLMs) frequently fail on these documents—producing degenerate dash-line loops, non-terminating generations, and unprompted modernization—while naive fine-tuning without document-aware splitting or layout controls risks severe data leakage and gradient collapse.
 
-This paper summarizes the complete end-to-end engineering lifecycle of `early-american-htr-halo`, an open-source, clean-room post-training and evaluation pipeline targeting White Circle Halo (`whitecircle/halo@v1.3.0`, `14a6ce31` / `competition` `2ffbfc15`; pre-competition GPU smokes ran on `53fe34a`). We document:
-1. **Everything completed prior to competition launch**, including leakage-free corpus curation, multi-fold out-of-fold (OOF) and cross-corpus benchmarks, custom VLM training configs not shipped upstream in Halo, pre-exported Arrow `DatasetDict` artifacts, Apple Silicon MLX export parity checks, and live 24 GB L4 QLoRA pilot runs demonstrating a **113.67 percentage-point reduction in strict CER** (`151.79%` zero-shot baseline down to `38.12%` after 124 training pages).
-2. **The full execution plan for December 1–10**, following a **local-first track sequence**: Primary **`Gemma-4-12B-it`** (8-bit MLX `<= 12.5 GiB`) → immediate shared-framework fallback **`Gemma-4-26B-A4B-it`** (4-bit MLX `~15 GiB`) → planned secondary **`Qwen/Qwen3.6-35B-A3B`** (Hugging Face track, 4-bit MLX `~20 GiB`), with **`Inkling-2-Small`** (`~343 GB`, non-local) demoted to an optional cloud-only stretch.
+This paper summarizes the complete end-to-end engineering lifecycle of `early-american-htr-halo`, an open-source, clean-room post-training and evaluation pipeline targeting White Circle Halo (`whitecircle/halo@v1.3.0`, `14a6ce31` / `competition` `2ffbfc15`; earlier GPU smokes ran on `53fe34a`). We document:
+1. **Everything completed before the full training runs**, including leakage-free corpus curation, multi-fold out-of-fold (OOF) and cross-corpus benchmarks, custom VLM training configs not shipped upstream in Halo, pre-exported Arrow `DatasetDict` artifacts, Apple Silicon MLX export parity checks, and live 24 GB L4 QLoRA pilot runs demonstrating a **113.67 percentage-point reduction in strict CER** (`151.79%` zero-shot baseline down to `38.12%` after 124 training pages).
+2. **The full execution plan**, following a **local-first model sequence**: Primary **`Gemma-4-12B-it`** (8-bit MLX `<= 12.5 GiB`) → immediate shared-framework fallback **`Gemma-4-26B-A4B-it`** (4-bit MLX `~15 GiB`) → planned secondary **`Qwen/Qwen3.6-35B-A3B`** (4-bit MLX `~20 GiB`), with **`Inkling-2-Small`** (`~343 GB`, non-local) demoted to an optional cloud-only stretch.
 3. **The software, model, metric, and hardware stack**, spanning pinned Halo/PyTorch dependencies, verifiable reward math, 24 GB pilot GPUs, 80 GB+ Hopper/Blackwell/Ampere training nodes, multi-GPU vLLM serving, and local Apple Silicon MLX quantization.
-4. **Explicit end goals and tiered success criteria**, establishing measurable scientific, engineering, and competition outcomes.
+4. **Explicit end goals and tiered success criteria**, establishing measurable scientific, engineering, and deployment outcomes.
 
 ---
 
@@ -21,7 +21,7 @@ This paper summarizes the complete end-to-end engineering lifecycle of `early-am
 
 Diplomatic handwritten text recognition (HTR) on Revolutionary-era American correspondence, ledgers, and institutional records diverges sharply from modern document OCR. Models must transcribe exact historical orthography line-for-line rather than producing modernized, normalized prose.
 
-Pre-competition empirical testing identified four concrete failure modes that shaped the pipeline architecture:
+Early empirical testing identified four concrete failure modes that shaped the pipeline architecture:
 
 1. **Runaway Repetition Loops & Budget Exhaustion:** On difficult or low-contrast 18th-century pages, zero-shot models enter degenerate decoding states, such as a **655 consecutive `-` lines loop**, exhausting the output token budget (`finish_reason == "length"`) rather than terminating cleanly. On a 24-page stratified validation panel, zero-shot Gemma-4-12B-it hit `loop_pages = 7/24` and `budget_capped_pages = 8/24`, yielding a mean verifiable reward of `-0.1715`.
 2. **Bracketed Markup & Editorial Leakage:** The primary training corpus (`RevCity`) contains **`39%` bracketed spans** (editorial tags such as uncertainty markers or structural annotations) as well as **`8 / 1,687` confirmed ground-truth slips** documented during schema auditing. Unconstrained post-training easily teaches the model to hallucinate editorial bracket tokens (`0 → 11` bracket leakage incidents observed in early unconstrained baselines).
@@ -38,7 +38,7 @@ To isolate diplomatic transcription quality cleanly within Halo's SFT + reinforc
 
 ## 2. Corpus Engineering, Hygiene & Verified Splits
 
-All training and evaluation data strictly use **CC-BY-4.0** and **Public Domain** historical corpora, structured into leak-free splits and pre-compiled into Hugging Face Arrow `DatasetDict` caches prior to December 1.
+All training and evaluation data strictly use **CC-BY-4.0** and **Public Domain** historical corpora, structured into leak-free splits and pre-compiled into Hugging Face Arrow `DatasetDict` caches before full training.
 
 ### 2.1 Primary Corpus: RevCity (CC-BY-4.0)
 
@@ -71,7 +71,7 @@ Because Halo Stage 2 preference/reward optimization consumes Stage 1 SFT rollout
 
 ### 2.4 Pre-Exported Arrow `DatasetDict` Artifacts
 
-All three multimodal Arrow caches (`datasets.load_from_disk` verified, `0` dropped rows across all splits) are pre-staged and checksum-verified before competition start:
+All three multimodal Arrow caches (`datasets.load_from_disk` verified, `0` dropped rows across all splits) are pre-staged and checksum-verified before full training:
 1. **`halo_vlm_sft`** (`8.6 GiB`): `2,897` train / `124` val rows for `Gemma-4` diplomatic HTR.
 2. **`halo_vlm_sft_sham`** (`8.6 GiB`): `2,897` train / `124` val control rows pairing images with shuffled-page ground-truth targets (`ARM=sham`) to isolate visual-grounding gains from format/style adaptation.
 3. **`halo_inkling2_vlm_sft`** (`14 GiB`): `2,897` train / `124` val rows formatted for `Inkling-2-Small` (`40x40`-aligned patch grids, verified `max_vision_tokens = 1995 <= 2000`).
@@ -97,8 +97,8 @@ flowchart LR
 Upstream `whitecircle/halo` (`53fe34a` / `v1.3.0` `14a6ce31`) did not ship VLM training configurations for Gemma 4 Unified, Qwen3.6-35B-A3B, or Inkling 2 VLM SFT/SMPO. `early-american-htr-halo` fills this gap with validated custom configurations, chat templates, and pinned runtime libraries:
 
 - **Core Post-Training Engine:** `whitecircle/halo@v1.3.0` (`14a6ce31` / `competition` branch `2ffbfc15`) paired with `gram-newton-schulz@244a451d684a39d68f593aef03b6fe7cfa6a31d1`.
-- **Pinned Python ML Stack:** `torch==2.11.0`, `transformers==5.24.1`, `trl==1.14.2`, `peft==0.22.0`, `datasets>=5.0.1,<6.0.0`, `Pillow>=13.0,<14.0` (upgraded from pre-launch `1.3.0rc2` pins `transformers==5.23.0`, `peft==0.18.1`, `Pillow==12.3.0`).
-- **Container & Driver Compatibility:** NVIDIA driver `>= 560.28` (`R580+` for official ECR containers); official Halo competition container targets `public.ecr.aws/whitecircle/halo:hopper-1.3.0`, `:blackwell-1.3.0`, and `halo:vllm-0.1.dev25249-1.3.0` (also launchable via PyPI `whitehalo`; pass `--attn_implementation=sdpa` on RTX PRO 6000).
+- **Pinned Python ML Stack:** `torch==2.11.0`, `transformers==5.24.1`, `trl==1.14.2`, `peft==0.22.0`, `datasets>=5.0.1,<6.0.0`, `Pillow>=13.0,<14.0` (upgraded from earlier `1.3.0rc2` pins `transformers==5.23.0`, `peft==0.18.1`, `Pillow==12.3.0`).
+- **Container & Driver Compatibility:** NVIDIA driver `>= 560.28` (`R580+` for official ECR containers); official Halo container targets `public.ecr.aws/whitecircle/halo:hopper-1.3.0`, `:blackwell-1.3.0`, and `halo:vllm-0.1.dev25249-1.3.0` (also launchable via PyPI `whitehalo`; pass `--attn_implementation=sdpa` on RTX PRO 6000).
 - **Local Apple Silicon Stack:** `mlx==0.32.5` and `mlx-vlm==0.8.1` (supporting `gemma4_unified`, `gemma4`, and `qwen3_5_moe` local quantized deployment within `36 GB`), verified with CLI flags `--hf-path`, `--mlx-path`, and `-q --q-bits 8` (or 4-bit for `26B-A4B` / `Qwen3.6-35B-A3B`).
 - **Repo Hygiene & Offline CI Verification:** Automated CPU test suites pass in two isolated virtual environments, all custom configs pass schema validation (`13/13` Tier-1 and `13/13` Tier-2 checks against upstream `halo@v1.3.0` `14a6ce31` / `competition` `2ffbfc15`), notebooks pass AST checks, max `.py` module length is bounded (`450` lines in `src/eahtr/halo_smoke.py`), and GitHub Actions CI passes clean-room checks (`0` leakage matches).
 
@@ -108,11 +108,11 @@ Upstream `whitecircle/halo` (`53fe34a` / `v1.3.0` `14a6ce31`) did not ship VLM t
 |---|---|---|---|
 | **1 (Primary — DeepMind)** | `google/gemma-4-12B-it` (`43c9d014b231`, Apache-2.0) | Dense `Gemma4UnifiedForConditionalGeneration` (`gemma4_unified`) | Staged `1,120` visual soft tokens (`stage_gemma4_highres.py`); `sdpa` attention; `gemma4_htr_nothink.jinja` template; `<turn|>` EOS token id `106`; completion-only `logits_to_keep=keep_mask` + bf16 embedding cast; local `8-bit` MLX `<= 12.5 GiB` |
 | **1b (Immediate Fallback — Shared Gemma 4 Stack)** | `google/gemma-4-26B-A4B-it` (`4d7ae4984b7db7de8f8457170b3f1a419ee76d52`, Apache-2.0) | Sparse MoE (`EP=8`) | Shares `run_gemma4_halo.sh` (`MODEL_SIZE=26b_a4b`), `1120` staging, template, and Arrow caches; full BF16 training + `convert_to_bf16.py --verify`; local `4-bit` MLX `~15 GiB` |
-| **2 (Planned Secondary Local-First — Hugging Face)** | `Qwen/Qwen3.6-35B-A3B` (Apache-2.0) | Hybrid `Qwen3_5MoeForConditionalGeneration` (`qwen3_5_moe`, `EP=8`, `aux_loss`) | `scripts/run_qwen36_halo.sh`; `qwen36_htr_nothink.jinja` keeping empty `<think>\n\n</think>\n\n` prefix parity; `pad_token: "<|endoftext|>"`, `eos_token: "<|im_end|>"`; `convert_to_bf16.py --verify`; local `4-bit` MLX `~20 GiB` |
+| **2 (Planned Secondary Local-First — Alibaba)** | `Qwen/Qwen3.6-35B-A3B` (Apache-2.0) | Hybrid `Qwen3_5MoeForConditionalGeneration` (`qwen3_5_moe`, `EP=8`, `aux_loss`) | `scripts/run_qwen36_halo.sh`; `qwen36_htr_nothink.jinja` keeping empty `<think>\n\n</think>\n\n` prefix parity; `pad_token: "<|endoftext|>"`, `eos_token: "<|im_end|>"`; `convert_to_bf16.py --verify`; local `4-bit` MLX `~20 GiB` |
 | **Fallback Scale** | `google/gemma-4-31B-it` (`842da3794eaa0b77d5f08bae87a17459d91ff475`) | Dense FSDP LoRA | Escalated only if `12B` / `26B-A4B` still underfit on cluster |
 | **Stretch (Cloud-Only)** | `thinkingmachines/Inkling-2-Small` (`885d78bfca61a7e9a498e33cfa7ad35850533b8c`) | `Inkling2ForConditionalGeneration` (`48L × 384E` frozen NVFP4/MXFP8 experts, `EP=8`) | `inkling2_htr_nothink.jinja` (effort `0.0`); `~343 GB` packed weights (cannot run locally on `36 GB` Mac; surplus-cluster stretch only) |
 
-Two subtle engineering bugs were caught and fixed before competition launch:
+Two subtle engineering bugs were caught and fixed before full training:
 1. **Silent Low-Res Default:** Without explicit processor staging (`stage_gemma4_highres.py`), Gemma 4 silently downsamples page images to `280` soft tokens instead of `1,120`. Our smoke harness explicitly logs batch-0 processor vs. tensor visual token counts (`proc=1092`, `batch=1092`) to guarantee high-resolution input.
 2. **VRAM OOM During Logit Materialization:** Materializing full-sequence logits over the large Gemma 4 vocabulary triggered 24 GB VRAM OOMs until `logits_to_keep=keep_mask` (computing loss strictly over completion tokens) and bf16 embedding casting were wired in—eliminating OOMs completely across all `124/124` pilot steps.
 
@@ -132,9 +132,9 @@ To prevent metric gaming, evaluation tracks multiple complementary axes via `eva
 
 ### 3.5 Hardware Tiers Across the Lifecycle
 
-1. **Pre-Competition Pilot Hardware (`24 GB` NVIDIA L4, `22.49 GiB` usable VRAM, driver `580.82.07`):** Used to verify 4-bit QLoRA training stability, gradient propagation through `model.embed_vision`, Stage 1 → Stage 2 `SMPOTrainer` handoff continuity, and 124-page `ARM=real` convergence (`0/124` OOMs).
+1. **Pilot Hardware (`24 GB` NVIDIA L4, `22.49 GiB` usable VRAM, driver `580.82.07`):** Used to verify 4-bit QLoRA training stability, gradient propagation through `model.embed_vision`, Stage 1 → Stage 2 `SMPOTrainer` handoff continuity, and 124-page `ARM=real` convergence (`0/124` OOMs).
 2. **Local Edge & Parity Hardware (Apple M3 Max, `36 GB` Unified Memory):** Used to develop, test, and verify offline datasets, schema validators, and `8-bit` MLX quantization (`<= 12.5 GiB` footprint target for `Gemma-4-12B-it`).
-3. **Competition Compute Tier (`80 GB+` H100 / A100 / Blackwell & Multi-GPU Nodes):** Dedicated full-BF16 training capacity (avoiding 4-bit quantization loss during full 2,897-page SFT, 4-fold OOF rollouts, and `SMPOTrainer`), scaling up to multi-GPU `~343 GB` VRAM clusters if conditional MoE tracks (`26B-A4B`, `Inkling-2-Small`) are activated.
+3. **Full-Training Compute Tier (`80 GB+` H100 / A100 / Blackwell & Multi-GPU Nodes):** Dedicated full-BF16 training capacity (avoiding 4-bit quantization loss during full 2,897-page SFT, 4-fold OOF rollouts, and `SMPOTrainer`), scaling up to multi-GPU `~343 GB` VRAM clusters if conditional MoE models (`26B-A4B`, `Inkling-2-Small`) are activated.
 
 ---
 
@@ -171,9 +171,9 @@ Running Stage 1 QLoRA SFT across `124/124` training pages on a single 24 GB L4 c
 
 ### 4.3 Compute Allocation Discovery (Colab Pro+ Probes)
 
-Nine consecutive automated probes on Colab Pro+ (`checks #1–#9`) returned `0` H100 or A100 allocations (falling back to T4/L4 or timing out `> 90s`). Rather than discovering hardware bottlenecks on December 1, this pre-flight probe establishes early that genuine `80 GB+` BF16 execution (`>= 56 GiB` free VRAM) during the competition will rely on partner compute credits or dedicated Hopper/Blackwell/Ampere cloud pods running Halo's official ECR containers.
+Nine consecutive automated probes on Colab Pro+ (`checks #1–#9`) returned `0` H100 or A100 allocations (falling back to T4/L4 or timing out `> 90s`). Rather than discovering hardware bottlenecks mid-run, this pre-flight probe establishes early that genuine `80 GB+` BF16 execution (`>= 56 GiB` free VRAM) for full training will rely on dedicated Hopper/Blackwell/Ampere cloud pods running Halo's official ECR containers.
 
-### 4.4 80 GB A100 BF16 Pre-Competition Smoke (`main@a67c784`: Failure & Patched Rerun)
+### 4.4 80 GB A100 BF16 Smoke (`main@a67c784`: Failure & Patched Rerun)
 
 Running `scripts/run_halo_smoke.sh` natively in BF16 LoRA (`load_in_4bit: false`, `NVIDIA A100-SXM4-80GB`, `driver=580.82.07`, Halo `53fe34adcc4ef4bef9979ffaa1d50b5b5d4948b2`, `torch 2.11.0+cu130`, `transformers 5.23.0`, `peft 0.18.1`, `trl 1.14.2`) surfaced and isolated a smoke-harness reference-loading discrepancy:
 - **Unmodified `main@a67c784` Run (Exit `1` — Failed Continuity Gate):** Passed `1,092` visual tokens, `<turn|>` label ID `106`, Stage 1 `checkpoint-5` SFT losses (`[1.699, 1.351, 1.580, 1.214, 1.225]`), merge/export + deterministic natural stop, and 5-step Stage 2 SMPO losses (`[2.478, 1.886, 2.576, 2.123, 2.584]`), but warned at `1.094727` on live-PEFT vs. merged (`base→SFT shift = 4.736654`, within its separate abort guard) and **failed the fresh-process continuity gate at `diff=0.671921 > 0.15`**.
@@ -200,49 +200,49 @@ On 2026-11-30 at 07:38 UTC, [`scripts/plumbing_dryrun.py`](https://github.com/ma
 
 ---
 
-## 5. Competition Execution Plan (December 1–10) & Decision Gates
+## 5. Execution Plan & Decision Gates
 
-The Halo Competition offers **\$400,000** in prizes (**\$250,000** in cash) and **\$5M** in compute/API credits across **22 tracks and 14 partners** (including **Google DeepMind**, **Hugging Face** *"any HF model"*, and **Thinking Machines**), with submissions tracked on branches descending from `whitecircle/halo`'s `competition` branch (`competition/submission.yaml` + `competition/SUBMISSION.md`) ahead of Dec 10 (`11:59 PM CET`). Our 10-day execution schedule follows a strictly gated, **local-first** progression so trained checkpoints can both compete for prizes and run offline on a `36 GB` Apple Silicon workstation:
+The execution schedule follows a strictly gated, **local-first** progression so trained checkpoints can run offline on a `36 GB` Apple Silicon workstation:
 
 ```mermaid
 flowchart TD
-    Start["Dec 1: Competition Opens (80GB+ BF16 Container Pre-Flight)"] --> PrimarySFT["1. Primary: Gemma-4-12B-it Full BF16 SFT (2,897 pages)"]
+    Start["80GB+ BF16 Container Pre-Flight"] --> PrimarySFT["1. Primary: Gemma-4-12B-it Full BF16 SFT (2,897 pages)"]
     PrimarySFT --> Controls["Run ARM=sham Negative Control + 4-Fold OOF Rollouts"]
-    Controls --> Dec3Gate{"Dec 3 Go/No-Go: 12B SFT Clean or Escalate?"}
-    Dec3Gate -- "12B SFT Strong" --> SMPO["Stage 2: SMPOTrainer with Verifiable Reward R(y, y*)"]
-    Dec3Gate -- "Hits Capacity Ceiling" --> Fallback26B["1b. Immediate Fallback (Shared Stack): Gemma-4-26B-A4B-it EP=8"]
-    SMPO --> Qwen36["2. Planned Secondary (HF Track): Qwen3.6-35B-A3B EP=8"]
+    Controls --> SftGate{"Go/No-Go: 12B SFT Clean or Escalate?"}
+    SftGate -- "12B SFT Strong" --> SMPO["Stage 2: SMPOTrainer with Verifiable Reward R(y, y*)"]
+    SftGate -- "Hits Capacity Ceiling" --> Fallback26B["1b. Immediate Fallback (Shared Stack): Gemma-4-26B-A4B-it EP=8"]
+    SMPO --> Qwen36["2. Planned Secondary: Qwen3.6-35B-A3B EP=8"]
     Fallback26B --> Qwen36
     Qwen36 --> CrossEval["Full Eval: RevCity test_public (124) + LOC (150) + Hard Cases"]
     CrossEval --> Package["Local MLX Export: 12B 8-bit <=12.5GiB / 26B 4-bit ~15GiB / Qwen3.6 4-bit ~20GiB"]
     Package --> Stretch{"Surplus Cloud Cluster?"}
-    Stretch -- "Yes" --> InklingTrack["Optional Cloud Stretch: Inkling-2-Small (non-local ~343GB)"]
-    Stretch -- "No" --> Submit["Dec 10: Freeze Submission Package, Ledger & Paper"]
-    InklingTrack --> Submit
+    Stretch -- "Yes" --> Inkling["Optional Cloud Stretch: Inkling-2-Small (non-local ~343GB)"]
+    Stretch -- "No" --> Freeze["Freeze Final Package, Ledger & Paper"]
+    Inkling --> Freeze
 ```
 
 ### 5.1 Phased Schedule
 
-- **Phase 1 — Infrastructure Pre-Flight & Full BF16 Primary SFT (Dec 1–2):**
+- **Phase 1 — Infrastructure Pre-Flight & Full BF16 Primary SFT:**
   - Spin up `80 GB+` Hopper/Blackwell/Ampere pod using Halo's official `1.3.0` container (`hopper-1.3.0` / `blackwell-1.3.0`) and mount pre-built Arrow `DatasetDict`s (`halo_vlm_sft`, `halo_vlm_sft_sham`).
   - Execute full-corpus (`2,897` pages) Stage 1 BF16 SFT on **`google/gemma-4-12B-it`**, logging batch-0 `1,120` soft tokens and `train/val` convergence.
   - Execute `ARM=sham` control run using `halo_vlm_sft_sham` to establish the exact causal contribution of aligned image-text training over format tuning alone.
-- **Phase 2 — 4-Fold OOF Generation & Dec 3 Go/No-Go Gate (Dec 3):**
+- **Phase 2 — 4-Fold OOF Generation & Go/No-Go Gate:**
   - Train the 4 pre-audited OOF fold checkpoints (`passed: true` splits) and generate unbiased out-of-fold rollout candidates on each fold's held-out `~710–733` training pages.
-  - **Dec 3 Decision Gate:** Confirm strong separation (`> ~2%` improvement / clear visual grounding over `ARM=sham` and zero-shot). If `12B` hits a capacity ceiling, immediately trigger **1b fallback `google/gemma-4-26B-A4B-it`** using the **same Gemma 4 launcher, `1120` staging, template, and Arrow caches**.
-- **Phase 3 — Stage 2 `SMPOTrainer` & Planned Secondary Hugging Face Track `Qwen3.6-35B-A3B` (Dec 4–7):**
-  - Train Stage 2 `SMPOTrainer` (`chosen_sft_ratio: 1.0`) scored by $R(y, y^{\ast})$ on the winning Gemma 4 model (`12B` or `26B-A4B`), targeting remaining `non_terminated_pages`, `loop_pages`, and `line_boundary_f1_pct` gaps.
-  - Execute the **planned secondary local-first entry (`Qwen/Qwen3.6-35B-A3B`)** for the **Hugging Face ("Best Hugging Face post-training")** track via `scripts/run_qwen36_halo.sh` (`EP=8`, `aux_loss`, `qwen36_htr_nothink.jinja`).
-  - Only consider `thinkingmachines/Inkling-2-Small` (`~343 GB`, cloud-only non-local) if surplus multi-GPU cluster credits remain after the local-deployable tracks lock.
-- **Phase 4 — Blind Evaluation, Cross-Corpus Stress Test & MLX Parity (Dec 8–9):**
+  - **Decision Gate:** Confirm strong separation (`> ~2%` improvement / clear visual grounding over `ARM=sham` and zero-shot). If `12B` hits a capacity ceiling, immediately trigger **1b fallback `google/gemma-4-26B-A4B-it`** using the **same Gemma 4 launcher, `1120` staging, template, and Arrow caches**.
+- **Phase 3 — Stage 2 `SMPOTrainer` & Planned Secondary Model `Qwen3.6-35B-A3B`:**
+  - Train Stage 2 `SMPOTrainer` (`chosen_sft_ratio: 1.0`) scored by $R(y, y^{\ast})$ on the selected Gemma 4 model (`12B` or `26B-A4B`), targeting remaining `non_terminated_pages`, `loop_pages`, and `line_boundary_f1_pct` gaps.
+  - Train the **planned secondary local-first model (`Qwen/Qwen3.6-35B-A3B`)** via `scripts/run_qwen36_halo.sh` (`EP=8`, `aux_loss`, `qwen36_htr_nothink.jinja`).
+  - Only consider `thinkingmachines/Inkling-2-Small` (`~343 GB`, cloud-only non-local) if surplus multi-GPU cluster budget remains after the local-deployable models lock.
+- **Phase 4 — Blind Evaluation, Cross-Corpus Stress Test & MLX Parity:**
   - Evaluate frozen best checkpoints once each on `test_public` (`124` RevCity pages), `challenge_loc` (`150` LOC *By the People* pages), and `hard_case_held_out_pages` (`8` pages) using `eval_analysis.py` (`independent_recount_verified=True`).
-  - Quantize winning checkpoints for Apple Silicon M3 Max (`36 GB`) deployment via `mlx-vlm 0.8.1` (`12B` 8-bit `<= 12.5 GiB`; `26B-A4B` 4-bit `~15 GiB`; `Qwen3.6-35B-A3B` 4-bit `~20 GiB`) and verify visual-token + template parity.
-- **Phase 5 — Submission Freeze & Final Write-Up (Dec 10):**
-  - Update `results/README.md` ledger with exact verified hashes, commands, and metrics; verify reproducibility per `docs/REPRODUCIBILITY.md`; submit prior to the Dec 10 close (ahead of Dec 11–17 re-runs and Dec 18 winner announcements).
+  - Quantize selected checkpoints for Apple Silicon M3 Max (`36 GB`) deployment via `mlx-vlm 0.8.1` (`12B` 8-bit `<= 12.5 GiB`; `26B-A4B` 4-bit `~15 GiB`; `Qwen3.6-35B-A3B` 4-bit `~20 GiB`) and verify visual-token + template parity.
+- **Phase 5 — Final Freeze & Write-Up:**
+  - Update `results/README.md` ledger with exact verified hashes, commands, and metrics; verify reproducibility per `docs/REPRODUCIBILITY.md`.
 
 ### 5.2 Operational Kill Switches
 
-To prevent wasted GPU hours during a compressed 10-day window, four hard kill switches govern every run:
+To prevent wasted GPU hours, four hard kill switches govern every run:
 1. **Visual Token Mismatch Abort:** Any run whose batch-0 log fails to report expected high-resolution visual tokens (`1,120` staged for Gemma 4; `<= 2,000` `40x40`-aligned for Inkling 2) aborts immediately.
 2. **EOS / Thinking Leak Abort:** Any run producing `<think>` tokens (`thinking_leak_pages > 0`) or failing `<turn|>` (`id=106`) / `<|endoftext|>` termination in Stage 1 sanity samples halts before full epoch spend.
 3. **`ARM=sham` & Swap Collapse Abort:** If `ARM=real` fails to cleanly outperform `ARM=sham` or shows negligible swap degradation, training halts to audit data/vision gradient flow (`model.embed_vision`).
@@ -252,19 +252,19 @@ To prevent wasted GPU hours during a compressed 10-day window, four hard kill sw
 
 ## 6. End Goals & What Success Looks Like
 
-Success is evaluated across three explicit, non-overlapping tiers so that both competition ranking and long-term open-source scientific utility are guaranteed.
+Success is evaluated across three explicit, non-overlapping tiers covering scientific integrity, accuracy, and local deployment.
 
 ### Tier 1: Engineering Reproducibility & Scientific Integrity (Must-Hit)
 - **Zero-Leakage Provenance:** `100%` of training, OOF, and evaluation runs operate solely on audited splits (`0` cross-split collisions, `0` dHash candidates, `0` unverified ground-truth pages in standard scores).
 - **Complete Ablation Accounting:** Publish verified side-by-side results in `results/README.md` comparing `baseline_zeroshot`, `ARM=sham`, Stage 1 Full-BF16 SFT, and Stage 2 SMPO across both RevCity `test_public` (`124` pages) and out-of-distribution LOC `challenge_loc` (`150` pages).
 - **Reproducible Open Artifacts:** Clean Apache-2.0 codebase passing offline CI, pinned Halo/PyTorch dependencies, and deterministic verification scripts (`validate_halo_configs.py`, `verify_mlx_export.py`, `independent_recount_verified=True`).
 
-### Tier 2: Accuracy, Line Fidelity & Failure-Mode Elimination (Competition Winning Bar)
-- **Decisive Improvement Beyond the 124-Page L4 Pilot:** Push `strict_cer_pct` and `strict_wer_pct` substantially below the pre-competition 124-page QLoRA marks (`38.12%` strict CER / `57.35%` strict WER) when training on all `2,897` pages in full BF16 plus Stage 2 `SMPOTrainer`.
+### Tier 2: Accuracy, Line Fidelity & Failure-Mode Elimination
+- **Decisive Improvement Beyond the 124-Page L4 Pilot:** Push `strict_cer_pct` and `strict_wer_pct` substantially below the 124-page QLoRA pilot marks (`38.12%` strict CER / `57.35%` strict WER) when training on all `2,897` pages in full BF16 plus Stage 2 `SMPOTrainer`.
 - **Structural & Diplomatic Precision:** Drive strong gains in `line_boundary_f1_pct` (from `14.84%` in the short SFT pilot) and `newline_cer_pct` while maintaining **`0` `editorial_leaks`**, **`0` `modernizations`**, and **`0` `thinking_leak_pages`**.
 - **Complete Loop & Truncation Suppression:** Drive `loop_pages`, `budget_capped_pages`, and `non_terminated_pages` down from `2/24` (QLoRA pilot) toward **`0 / N`** across both RevCity and LOC panels via Stage 2's `-1.0` reward floor.
 - **Verified Cross-Corpus Transfer:** Demonstrate substantial CER/WER and reward improvements on the unseen Public Domain LOC *By the People* panel (`150` pages, `11,167` words), proving generalization across archives, ink contrast, and page layouts.
 
-### Tier 3: Edge Deployment & Competition Readiness (Dec 10 Deliverable)
-- **Consumer-Hardware Parity (`36 GB` Apple Silicon):** Deliver an 8-bit MLX-quantized `Gemma-4-12B-it` (`<= 12.5 GiB`) — plus 4-bit MLX `Gemma-4-26B-A4B` (`~15 GiB`) if fallback-activated and 4-bit MLX `Qwen3.6-35B-A3B` (`~20 GiB`) for the Hugging Face track — via `mlx-vlm 0.8.1` with verified visual-token and chat-template parity and minimal quantization CER degradation relative to full BF16.
-- **Audit-Ready Competition Package:** Freeze and submit complete training logs, reward curves, failure-mode breakdowns, negative-control proofs (`ARM=sham` + swap tests), and reproducible configs ahead of the December 10 deadline—standing up cleanly to the December 11–17 Halo rerun audit.
+### Tier 3: Edge Deployment & Audit Readiness
+- **Consumer-Hardware Parity (`36 GB` Apple Silicon):** Deliver an 8-bit MLX-quantized `Gemma-4-12B-it` (`<= 12.5 GiB`) — plus 4-bit MLX `Gemma-4-26B-A4B` (`~15 GiB`) if fallback-activated and 4-bit MLX `Qwen3.6-35B-A3B` (`~20 GiB`) — via `mlx-vlm 0.8.1` with verified visual-token and chat-template parity and minimal quantization CER degradation relative to full BF16.
+- **Audit-Ready Package:** Freeze complete training logs, reward curves, failure-mode breakdowns, negative-control proofs (`ARM=sham` + swap tests), and reproducible configs that stand up cleanly to an independent rerun.
