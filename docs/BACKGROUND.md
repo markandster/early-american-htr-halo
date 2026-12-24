@@ -1,11 +1,11 @@
-# Pre-Competition Prior Work & Empirical Motivation
+# Prior Work & Empirical Motivation
 
 > **Clean-Room Boundary & Benchmark Separation**
 >
-> No weights, adapters, scans, transcriptions, or model-generated labels from earlier work are used. Competition training reads only the Revolutionary City corpus (`CC-BY-4.0`, Zenodo `15776323`) and starts from the published Apache-2.0 base checkpoints at pinned revisions (`google/gemma-4-12B-it@43c9d014b231`, conditional `thinkingmachines/Inkling-2-Small@885d78bfca61`); Library of Congress *By the People* pages (`Public Domain`, `LCCN 2020446971`) are used for evaluation only and are off by default. Earlier experiments—some of which trained on restricted-licence collections—informed the design and nothing else.
+> No weights, adapters, scans, transcriptions, or model-generated labels from earlier work are used. Training reads only the Revolutionary City corpus (`CC-BY-4.0`, Zenodo `15776323`) and starts from the published Apache-2.0 base checkpoints at pinned revisions (`google/gemma-4-12B-it@43c9d014b231`, conditional `thinkingmachines/Inkling-2-Small@885d78bfca61`); Library of Congress *By the People* pages (`Public Domain`, `LCCN 2020446971`) are used for evaluation only and are off by default. Earlier experiments—some of which trained on restricted-licence collections—informed the design and nothing else.
 >
-> - **All prior fine-tuning was supervised (SFT):** zero preference or RL runs existed before the competition.
-> - **Both competition base models are untested on handwriting:** zero prior results exist for `google/gemma-4-12B-it` or `thinkingmachines/Inkling-2-Small`, no fine-tuned checkpoint has been converted to MLX or benchmarked locally yet, and none of the historical numbers below belong in [results/README.md](../results/README.md).
+> - **All prior fine-tuning was supervised (SFT):** zero preference or RL runs existed before this project.
+> - **Neither of these base models had been tested on handwriting before this project:** zero prior results existed for `google/gemma-4-12B-it` or `thinkingmachines/Inkling-2-Small`, no fine-tuned checkpoint has been converted to MLX or benchmarked locally yet, and none of the historical numbers below belong in [results/README.md](../results/README.md).
 > - **Heuristic provenance disclosure:** a few reward heuristics (two boilerplate phrases and `5` of the `12` built-in historical spelling pairs) were motivated by failures seen in earlier private evaluations; zero scans, transcriptions, labels, or weights from those evaluations enter this repository.
 
 ---
@@ -79,4 +79,4 @@ Inspecting saved outputs traced the `+552` word-edit spike to specific failure m
 | **Split leakage** | Random line splits with supplied line polygons and likely training-set overlap inflate scores (`6.84 / 1.70` vs. `39.69 / 19.78` on unseen letters). | RevCity grouped by consecutive ID runs (`max_id_gap=30`) + collection overrides + `audit_split_disjointness` across document, writer key, SHA-256, exact text, and 32-word n-grams + separate `challenge_loc` panel. | Code & tests in [`candidates.py`](../src/eahtr/candidates.py), [`hygiene.py`](../src/eahtr/hygiene.py). Splits are document-group disjoint (`attributed_hands = 0` by default). |
 | **Truncation & false blanks** | Pages truncated (`1,015 → 676` chars) or misclassified as blank versos. | `-0.25` penalty under `70%` reference length (`P_trunc`) + non-blank hallucination guard (`-1.0`). | Code & tests in [`rewards.py`](../src/eahtr/rewards.py). |
 | **Archive boilerplate** | Invented image-credit text on `4/17` untuned pages. | Boilerplate watermark phrase detector in [`rewards.py`](../src/eahtr/rewards.py). | Code & tests present (inert on RevCity scans without embedded credit captions). |
-| **Visual grounding checks** | Shuffled controls and swap checks distinguish image reading from text memorization. | `make_sham_derangement` in Colab + `--swap-images` in `merge_and_eval_halo.py`. | Colab sham & swap wired; Halo-native matched-compute sham planned for competition runs. |
+| **Visual grounding checks** | Shuffled controls and swap checks distinguish image reading from text memorization. | `make_sham_derangement` in Colab + `--swap-images` in `merge_and_eval_halo.py`. | Colab sham & swap wired; Halo-native matched-compute sham planned for the full training runs. |

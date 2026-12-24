@@ -8,7 +8,7 @@ This data sheet documents the exact public sources, parsing rules, split constru
 
 All ingestion passes through [`verify_source_license`](../src/eahtr/corpus.py), restricting sources strictly to `CC-BY-4.0`, `CC0-1.0`, and `Public Domain`. Non-commercial (`CC-BY-NC*`), restricted, or unverified third-party archives are rejected by construction.
 
-| Source | Identifier & Integrity Check | License | Competition Role | Scope Summary |
+| Source | Identifier & Integrity Check | License | Role | Scope Summary |
 |---|---|---|---|---|
 | **Revolutionary City HTR Corpus** | Zenodo `15776323` (`9,988,850,095` bytes; MD5 `c291f2ebda6e5698f788a06b9520c709`) | `CC-BY-4.0` | **Training, dev (`val`), and frozen `test_public`** | `3,316` paired stems (`3,236` `.jpg` + `80` `.png`) across 4 institutions (`apsrevcity`, `hsprevcity`, `lcprevcity`, `mss`) |
 | **Library of Congress *By the People*** | `LCCN 2020446971` | `Public Domain` | **Evaluation-only genre-shift challenge (`challenge_loc`)**, off by default (`INCLUDE_LOC_BY_THE_PEOPLE = False`; standalone `scripts/build_loc_challenge.py`) | `150` admitted pages (`11,167` words) across `3` item IDs (`loc:mgw500029`: `109`, `loc:mgw6a00007`: `30`, `loc:mgw6a00008`: `11`), plus `19` hard-case rows; `0` cross-corpus collisions vs. RevCity splits |
